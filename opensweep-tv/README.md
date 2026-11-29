@@ -171,7 +171,7 @@ app/src/main/java/org/opensweep/tv/
             NetworkRunners (HttpURLConnection speed test, UDP DNS)
   data/     Android access: apps & sizes, usage stats, large-file scanner, connection info,
             permission checks and system-screen shortcuts
-  ui/       Compose for TV: theme (dark green, accent #10a56c), components, ViewModel, screens
+  ui/       Compose for TV: theme (matches the desktop dark theme: warm neutrals, blue accent #3347f5 / #8394ff), components, ViewModel, screens
 app/src/test/   JUnit tests for net/
 app/src/play/   Play-flavor manifest override
 fastlane/       F-Droid / store metadata

@@ -209,7 +209,7 @@ fun NetworkScreen(vm: MainViewModel) {
                         }
                     },
                     bar = r.medianMs?.let { (it / maxMs).toFloat() } ?: 0f,
-                    barColor = if (fastest) OsColors.AccentBright else OsColors.Accent.copy(alpha = 0.6f),
+                    barColor = if (fastest) OsColors.AccentBright else OsColors.AccentBright.copy(alpha = 0.45f),
                     onClick = {},
                 )
             }

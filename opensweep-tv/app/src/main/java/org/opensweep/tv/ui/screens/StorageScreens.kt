@@ -126,7 +126,7 @@ fun StorageOverviewScreen(vm: MainViewModel) {
                     val used = s.usedBytes.toFloat() / s.totalBytes.coerceAtLeast(1)
                     val low = s.freeBytes < s.totalBytes / 10
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        RingGauge(used, size = 168.dp, color = if (low) OsColors.Warn else OsColors.Accent) {
+                        RingGauge(used, size = 168.dp, color = if (low) OsColors.Warn else OsColors.AccentBright) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("${(used * 100).toInt()}%", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = OsColors.Text)
                                 Text("used", fontSize = 15.sp, color = OsColors.Muted)
@@ -141,14 +141,14 @@ fun StorageOverviewScreen(vm: MainViewModel) {
                             if (vm.hasUsageAccess && appsBytes > 0) {
                                 val appsF = appsBytes.toFloat() / s.totalBytes
                                 val otherF = (used - appsF).coerceAtLeast(0f)
-                                SegmentedBar(listOf(appsF to OsColors.AccentBright, otherF to OsColors.Info.copy(alpha = 0.7f)))
+                                SegmentedBar(listOf(appsF to OsColors.AccentBright, otherF to OsColors.Muted.copy(alpha = 0.55f)))
                                 Row(Modifier.fillMaxWidth()) {
                                     Box(Modifier.weight(1f)) { LegendDot(OsColors.AccentBright, "Apps", formatBytes(appsBytes)) }
-                                    Box(Modifier.weight(1f)) { LegendDot(OsColors.Info.copy(alpha = 0.7f), "System", formatBytes((s.usedBytes - appsBytes).coerceAtLeast(0))) }
+                                    Box(Modifier.weight(1f)) { LegendDot(OsColors.Muted.copy(alpha = 0.55f), "System", formatBytes((s.usedBytes - appsBytes).coerceAtLeast(0))) }
                                     Box(Modifier.weight(1f)) { LegendDot(androidx.compose.ui.graphics.Color(0x33FFFFFF), "Free", formatBytes(s.freeBytes)) }
                                 }
                             } else {
-                                SegmentedBar(listOf(used to if (low) OsColors.Warn else OsColors.Accent))
+                                SegmentedBar(listOf(used to if (low) OsColors.Warn else OsColors.AccentBright))
                             }
                         }
                     }

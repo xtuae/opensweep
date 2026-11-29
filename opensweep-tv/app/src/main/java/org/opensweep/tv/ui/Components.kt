@@ -204,7 +204,7 @@ fun ListRow(
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     bar: Float? = null,
-    barColor: Color = OsColors.Accent,
+    barColor: Color = OsColors.AccentBright,
 ) {
     Surface(
         onClick = onClick,
@@ -259,7 +259,7 @@ fun Pill(text: String, color: Color = OsColors.AccentBright, size: TextUnit = 16
 // ---------- Data viz ----------
 
 @Composable
-fun MeterBar(fraction: Float, color: Color = OsColors.Accent, height: Dp = 10.dp) {
+fun MeterBar(fraction: Float, color: Color = OsColors.AccentBright, height: Dp = 10.dp) {
     val shape = RoundedCornerShape(height)
     Box(Modifier.fillMaxWidth().height(height).background(Color(0x14FFFFFF), shape)) {
         if (fraction > 0f) {
@@ -303,7 +303,7 @@ fun RingGauge(
     modifier: Modifier = Modifier,
     size: Dp = 180.dp,
     stroke: Dp = 16.dp,
-    color: Color = OsColors.Accent,
+    color: Color = OsColors.AccentBright,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
