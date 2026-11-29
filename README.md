@@ -19,6 +19,7 @@ read in an afternoon.
 | **Uninstaller** | macOS: removes the app **and** its leftovers in `~/Library`. Windows: launches the vendor's own uninstaller. Linux: Flatpak and Snap apps |
 | **Startup Items** | See and disable programs that launch at login (reversible — nothing is deleted) |
 | **Network & Wi-Fi** | Real speed test, latency/jitter, Wi-Fi signal & band with tips, DNS server benchmark, DNS cache flush |
+| **Auto care** | Notifies you when the disk runs low or the Trash gets big. Optional: cleans safe junk automatically when the disk is nearly full, and (separate opt-in) empties the Trash. Can keep watching in the background after login. Everything off by default |
 
 ## Safety design
 
@@ -46,7 +47,7 @@ python3 run.py
 Your browser opens the interface. Close the tab and OpenSweep exits by itself.
 Optional native window: `pip install pywebview` and OpenSweep uses it automatically.
 
-Options: `--port 8765`, `--no-browser`, `--keep-alive`.
+Options: `--port 8765`, `--no-browser`, `--keep-alive`, `--monitor` (background low-space checks, no window; this is what "Keep watching after a restart" runs).
 
 > **macOS:** to clean the Trash and some protected caches, give OpenSweep (or your Terminal) *Full Disk Access* in System Settings › Privacy & Security.
 

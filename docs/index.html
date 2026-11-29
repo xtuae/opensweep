@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenSweep — free system cleaner for Mac, Windows and Linux</title>
+<meta name="description" content="OpenSweep is a free, open-source cleaner for macOS, Windows and Linux. Finds junk, large files and duplicates; uninstalls apps; tests your network. No ads, no tracking, no account. By Xtreme Technologies.">
+<meta property="og:title" content="OpenSweep — free system cleaner">
+<meta property="og:description" content="Clean your computer. Keep your files. Free and open source, by Xtreme Technologies.">
+<meta property="og:image" content="img/overview.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%233347f5'/%3E%3Cpath d='M9 22a9 9 0 1 1 14 0' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M16 19l4-5' stroke='white' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  --paper:#f2f0ea; --paper-2:#e9e6dd; --sheet:#faf9f5; --ink:#161513; --ink-2:#5c5a54; --ink-3:#8f8c83;
+  --rule:#d8d4c9; --rule-2:#c4bfb2; --accent:#3347f5; --accent-ink:#fff; --accent-soft:#e4e8ff; --ok:#2d7a4f; --danger:#c8361b;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",Roboto,Ubuntu,Cantarell,"Helvetica Neue",sans-serif;
+  --serif:"New York",ui-serif,"Iowan Old Style","Charter","Source Serif Pro",Georgia,serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Code","JetBrains Mono","Roboto Mono",Menlo,Consolas,monospace;
+  --w:1160px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#141412; --paper-2:#1c1c19; --sheet:#181816; --ink:#ecebe6; --ink-2:#a3a198; --ink-3:#77756d;
+  --rule:#2c2b27; --rule-2:#3a3934; --accent:#8394ff; --accent-ink:#0b0d1c; --accent-soft:#1f2550; --danger:#ff6b4a;
+}}
+:root[data-theme="dark"]{
+  --paper:#141412; --paper-2:#1c1c19; --sheet:#181816; --ink:#ecebe6; --ink-2:#a3a198; --ink-3:#77756d;
+  --rule:#2c2b27; --rule-2:#3a3934; --accent:#8394ff; --accent-ink:#0b0d1c; --accent-soft:#1f2550; --danger:#ff6b4a;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+img{display:block;max-width:100%;height:auto}
+::selection{background:var(--accent-soft)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.wrap{max-width:var(--w);margin:0 auto;padding:0 32px}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.kicker{font:11.5px var(--mono);text-transform:uppercase;letter-spacing:.14em;color:var(--ink-3);margin:0 0 14px}
+.kicker b{font-weight:400;color:var(--accent)}
+h1,h2,h3{font-family:var(--serif);font-weight:500;letter-spacing:-.02em;margin:0}
+.ico{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* top bar */
+header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--paper) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule)}
+.bar{display:flex;align-items:center;gap:28px;height:64px}
+.mark{display:flex;align-items:baseline;gap:10px;text-decoration:none}
+.mark b{font:600 21px var(--serif);letter-spacing:-.01em}
+.mark span{font:11px var(--mono);color:var(--ink-3)}
+nav{display:flex;gap:24px;margin-left:auto}
+nav a{text-decoration:none;color:var(--ink-2);font-size:14.5px}
+nav a:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;gap:10px;border:1px solid var(--ink);background:var(--ink);color:var(--paper);text-decoration:none;font-weight:600;font-size:15px;padding:11px 18px;border-radius:7px;transition:background .12s,color .12s,border-color .12s;white-space:nowrap;cursor:pointer}
+.btn:hover{background:transparent;color:var(--ink)}
+.btn.hot{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.hot:hover{background:transparent;color:var(--accent)}
+.btn.line{background:transparent;color:var(--ink);border-color:var(--rule-2)}
+.btn.line:hover{border-color:var(--ink)}
+.btn.lg{padding:15px 24px;font-size:16.5px}
+.btn small{font:12px var(--mono);opacity:.75;font-weight:400}
+.btn[aria-disabled="true"]{opacity:.45;pointer-events:none}
+
+/* hero */
+.hero{padding:76px 0 0;border-bottom:1px solid var(--ink)}
+.hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:end}
+.hero h1{font-size:clamp(46px,6.4vw,84px);line-height:.98;letter-spacing:-.035em}
+.hero h1 em{font-style:italic;color:var(--accent)}
+.lede{font-size:19px;color:var(--ink-2);max-width:34em;margin:26px 0 32px}
+.cta{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.meta{font:12.5px var(--mono);color:var(--ink-3);margin-top:18px;display:flex;gap:18px;flex-wrap:wrap}
+.meta span::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ok);margin-right:8px;vertical-align:1px}
+.zeros{display:grid;grid-template-columns:repeat(2,1fr);border-top:1px solid var(--rule);border-left:1px solid var(--rule)}
+.zeros div{border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:18px 20px}
+.zeros b{display:block;font:500 54px/1 var(--mono);letter-spacing:-.04em}
+.zeros span{font-size:13.5px;color:var(--ink-2)}
+.shot{margin-top:64px;border:1px solid var(--ink);border-bottom:0;border-radius:12px 12px 0 0;overflow:hidden;background:var(--sheet);box-shadow:10px -10px 0 -1px var(--accent-soft)}
+.shot .chrome{height:34px;border-bottom:1px solid var(--rule);display:flex;align-items:center;gap:7px;padding:0 14px;background:var(--paper-2)}
+.shot .chrome i{width:11px;height:11px;border-radius:50%;border:1px solid var(--rule-2)}
+.shot .chrome span{margin-left:auto;font:11px var(--mono);color:var(--ink-3)}
+.pic-dark{display:none}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .pic-light{display:none}:root:not([data-theme="light"]) .pic-dark{display:block}}
+
+/* sections */
+section{padding:96px 0;border-bottom:1px solid var(--rule)}
+.sec-head{display:grid;grid-template-columns:200px 1fr;gap:40px;margin-bottom:56px}
+.sec-head .n{font:12px var(--mono);color:var(--ink-3);padding-top:14px;border-top:2px solid var(--ink)}
+.sec-head h2{font-size:clamp(34px,4.2vw,52px);line-height:1.03}
+.sec-head p{color:var(--ink-2);font-size:17.5px;max-width:38em;margin:16px 0 0}
+
+/* feature rows */
+.feat{display:grid;grid-template-columns:200px 1fr;gap:40px;padding:44px 0;border-top:1px solid var(--rule)}
+.feat .num{font:500 15px var(--mono);color:var(--accent)}
+.feat-body{display:grid;grid-template-columns:.8fr 1.2fr;gap:44px;align-items:start}
+.feat h3{font-size:30px;line-height:1.1;margin-bottom:12px}
+.feat p{color:var(--ink-2);margin:0 0 16px}
+.feat ul{list-style:none;padding:0;margin:0;border-top:1px solid var(--rule)}
+.feat li{padding:9px 0;border-bottom:1px dotted var(--rule-2);font-size:14.5px;display:flex;gap:10px}
+.feat li::before{content:"—";color:var(--ink-3);font-family:var(--mono)}
+.frame{border:1px solid var(--ink);border-radius:10px;overflow:hidden;box-shadow:8px 8px 0 -1px var(--accent-soft);background:var(--sheet)}
+.minis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));border-top:1px solid var(--rule);border-left:1px solid var(--rule);margin-top:8px}
+.mini{border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:26px 22px 28px}
+.mini .badge{width:42px;height:42px;border-radius:10px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;margin-bottom:18px}
+.mini .n{font:11px var(--mono);color:var(--ink-3);float:right}
+.mini h3{font:600 17px var(--sans);letter-spacing:-.01em;margin-bottom:6px}
+.mini p{margin:0;color:var(--ink-2);font-size:14px}
+
+/* safety ledger */
+.ledger{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--ink);border-radius:10px;overflow:hidden}
+.ledger>div{padding:28px 30px}
+.ledger>div+div{border-left:1px solid var(--ink)}
+.ledger h3{font:600 13px var(--mono);text-transform:uppercase;letter-spacing:.12em;margin-bottom:16px;display:flex;align-items:center;gap:10px}
+.ledger .yes h3{color:var(--accent)} .ledger .no h3{color:var(--danger)}
+.ledger ul{list-style:none;padding:0;margin:0}
+.ledger li{padding:11px 0;border-top:1px solid var(--rule);font-size:15px;display:grid;grid-template-columns:1fr auto;gap:16px}
+.ledger li span{font:12px var(--mono);color:var(--ink-3);white-space:nowrap}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);margin-top:28px;counter-reset:s}
+.flow div{padding:20px 22px 0 0;border-top:2px solid var(--ink);position:relative}
+.flow div::after{content:"";position:absolute;top:-7px;left:0;width:12px;height:12px;border-radius:50%;background:var(--paper);border:2px solid var(--ink)}
+.flow div:last-child::after{background:var(--accent);border-color:var(--accent)}
+.flow b{display:block;font:600 16px var(--sans);margin-bottom:4px}
+.flow span{color:var(--ink-2);font-size:14px}
+
+/* network */
+.net-grid{display:grid;grid-template-columns:1.2fr .8fr;gap:44px;align-items:center}
+.honest{border-left:3px solid var(--accent);padding:6px 0 6px 20px;margin-top:22px}
+.honest b{display:block;font:500 22px/1.25 var(--serif);margin-bottom:8px}
+.honest span{color:var(--ink-2);font-size:15px}
+
+/* tv */
+.tv{background:var(--ink);color:var(--paper);border-bottom:0}
+.tv .sec-head .n{border-color:var(--paper);color:color-mix(in srgb,var(--paper) 60%,transparent)}
+.tv .sec-head p{color:color-mix(in srgb,var(--paper) 72%,transparent)}
+.tv-row{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.tv figure{margin:0}
+.tv .screen{border:10px solid #050505;border-radius:10px;box-shadow:0 0 0 1px #333;overflow:hidden}
+.tv figcaption{font:12.5px var(--mono);color:color-mix(in srgb,var(--paper) 62%,transparent);margin-top:14px}
+.tv figcaption b{color:var(--paper);font-weight:400}
+.tv-facts{display:flex;gap:40px;flex-wrap:wrap;margin-top:44px;padding-top:26px;border-top:1px solid #333;font-size:15px;color:color-mix(in srgb,var(--paper) 78%,transparent)}
+.tv-facts b{color:var(--paper);display:block;font:500 13px var(--mono);text-transform:uppercase;letter-spacing:.1em;margin-bottom:4px}
+.tv .btn.line{color:var(--paper);border-color:#444}.tv .btn.line:hover{border-color:var(--paper)}
+
+/* download */
+.dl{width:100%;border-collapse:collapse;border-top:2px solid var(--ink)}
+.dl td{padding:20px 12px;border-bottom:1px solid var(--rule);vertical-align:middle}
+.dl td:first-child{padding-left:0}.dl td:last-child{padding-right:0;text-align:right}
+.dl .os{display:flex;align-items:center;gap:16px}
+.dl .os .badge{width:44px;height:44px;border-radius:10px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center}
+.dl .os b{display:block;font:600 17px var(--sans)}
+.dl .os small{color:var(--ink-3);font:12.5px var(--mono)}
+.dl .file{font:13px var(--mono);color:var(--ink-2)}
+.tag{font:11px var(--mono);text-transform:uppercase;letter-spacing:.08em;padding:3px 8px;border:1px solid currentColor;border-radius:4px;white-space:nowrap}
+.tag.ok{color:var(--ok)} .tag.soon{color:var(--ink-3)}
+.dl tr.me td{background:color-mix(in srgb,var(--accent-soft) 55%,transparent)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:40px}
+.code{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:20px 22px}
+.code h3{font:600 15px var(--sans);margin-bottom:6px}
+.code p{color:var(--ink-2);font-size:14px;margin:0 0 14px}
+pre{margin:0;font:13px/1.7 var(--mono);white-space:pre-wrap;word-break:break-all;color:var(--ink)}
+pre .c{color:var(--ink-3)}
+
+/* faq */
+.faq{border-top:2px solid var(--ink)}
+details{border-bottom:1px solid var(--rule)}
+summary{list-style:none;cursor:pointer;padding:22px 0;display:grid;grid-template-columns:1fr 24px;gap:20px;font:500 21px/1.3 var(--serif);letter-spacing:-.01em}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font:300 26px/1 var(--mono);color:var(--accent);transition:transform .2s;text-align:center}
+details[open] summary::after{transform:rotate(45deg)}
+details p{margin:0 0 24px;color:var(--ink-2);max-width:46em}
+
+footer{padding:56px 0 64px}
+.foot{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:40px;font-size:14.5px}
+.foot h4{font:500 11.5px var(--mono);text-transform:uppercase;letter-spacing:.14em;color:var(--ink-3);margin:0 0 14px}
+.foot a{display:block;text-decoration:none;color:var(--ink-2);padding:3px 0}
+.foot a:hover{color:var(--accent)}
+.foot .co{font:600 20px var(--serif)}
+.foot .fine{font:12px var(--mono);color:var(--ink-3);margin-top:12px;line-height:1.7}
+.theme{display:inline-flex;border:1px solid var(--rule-2);border-radius:6px;overflow:hidden;margin-top:18px}
+.theme button{all:unset;cursor:pointer;font:12px var(--mono);padding:6px 12px;color:var(--ink-2)}
+.theme button+button{border-left:1px solid var(--rule-2)}
+.theme button.on{background:var(--ink);color:var(--paper)}
+
+
+/* GitHub star button */
+.star{display:inline-flex;align-items:stretch;border:1px solid var(--rule-2);border-radius:7px;overflow:hidden;text-decoration:none;font:600 14px var(--sans);color:var(--ink);transition:border-color .12s}
+.star:hover{border-color:var(--ink)}
+.star .gh-mark{width:17px;height:17px;margin:auto 0 auto 12px}
+.star .lbl{padding:9px 12px 9px 8px;display:flex;align-items:center}
+.star .cnt{display:none;align-items:center;gap:6px;padding:0 12px;border-left:1px solid var(--rule-2);background:var(--sheet);font:500 13px var(--mono)}
+.star .cnt .ico{width:14px;height:14px;color:var(--accent)}
+.star.lg{font-size:16px}.star.lg .lbl{padding:14px 14px 14px 9px}.star.lg .gh-mark{width:20px;height:20px;margin-left:16px}.star.lg .cnt{padding:0 16px;font-size:14px}
+.tv .star{color:var(--paper);border-color:#444}.tv .star .cnt{background:#1d1d1b;border-color:#444}.tv .star:hover{border-color:var(--paper)}
+.ghband{display:grid;grid-template-columns:1fr auto;gap:32px;align-items:center;border:1px solid var(--ink);border-radius:12px;padding:30px 34px;margin-top:40px;background:var(--sheet)}
+.ghband h3{font-size:28px;line-height:1.15;margin-bottom:8px}
+.ghband p{margin:0;color:var(--ink-2);font-size:15.5px}
+.ghband .row{display:flex;gap:10px;flex-wrap:wrap}
+@media (max-width:640px){.bar .star{display:none}.ghband{grid-template-columns:1fr;padding:22px}}
+
+@media (max-width:980px){
+  .hero-grid,.feat-body,.net-grid{grid-template-columns:1fr}
+  .sec-head,.feat{grid-template-columns:1fr;gap:16px}
+  .sec-head .n{max-width:200px}
+  .minis{grid-template-columns:1fr 1fr}
+  .tv-row{grid-template-columns:1fr}
+  .cols,.foot{grid-template-columns:1fr}
+  .ledger{grid-template-columns:1fr}.ledger>div+div{border-left:0;border-top:1px solid var(--ink)}
+  .flow{grid-template-columns:1fr 1fr;row-gap:28px}
+}
+@media (max-width:640px){
+  .wrap{padding:0 16px}
+  nav{display:none}
+  .bar .btn{margin-left:auto;padding:9px 14px;font-size:14px}
+  .hero{padding-top:44px}
+  section{padding:64px 0}
+  .minis{grid-template-columns:1fr}
+  .zeros b{font-size:40px}
+  .dl td:nth-child(2){display:none}
+  .dl .os .badge{display:none}
+  .shot{margin-top:40px}
+}
+</style>
+</head>
+<body>
+
+<header><div class="wrap bar">
+  <a class="mark" href="#top"><b>OpenSweep</b><span>v1.0.0</span></a>
+  <nav style="margin-right:4px"><a href="#features">Features</a><a href="#safety">Safety</a><a href="#network">Network</a><a href="#tv">Android TV</a><a href="https://github.com/xtuae/opensweep">Source</a></nav>
+  <a class="star " href="https://github.com/xtuae/opensweep" aria-label="Star OpenSweep on GitHub"><svg class="ico gh-mark" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" stroke="none" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span class="lbl">Star</span><span class="cnt" data-stars><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg><b>—</b></span></a>
+  <a class="btn hot" href="#download">Download</a>
+</div></header>
+
+<main id="top">
+<div class="hero"><div class="wrap">
+  <div class="hero-grid">
+    <div>
+      <p class="kicker"><b>Free</b> &nbsp;·&nbsp; open source &nbsp;·&nbsp; macOS, Windows, Linux</p>
+      <h1>Clean your computer. <em>Keep</em> your files.</h1>
+      <p class="lede">OpenSweep finds the caches, logs, leftovers and forgotten downloads eating your disk, shows you every item, and only removes what you approve.</p>
+      <div class="cta">
+        <a class="btn hot lg" id="primary" href="https://github.com/xtuae/opensweep/releases/latest/download/OpenSweep-macos.zip">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span id="primary-label">Download for macOS</span><small id="primary-size">8.8 MB</small></a>
+        <a class="btn line lg" href="#download">Other systems</a>
+        <a class="star lg" href="https://github.com/xtuae/opensweep" aria-label="Star OpenSweep on GitHub"><svg class="ico gh-mark" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" stroke="none" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span class="lbl">Star</span><span class="cnt" data-stars><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg><b>—</b></span></a>
+      </div>
+      <div class="meta"><span>MIT licence</span><span>No account</span><span>Works offline</span></div>
+    </div>
+    <div class="zeros" aria-label="What OpenSweep does not include">
+      <div><b>0</b><span>ads or upsells</span></div>
+      <div><b>0</b><span>trackers or telemetry</span></div>
+      <div><b>0</b><span>accounts to create</span></div>
+      <div><b>0</b><span>fake “RAM boosters”</span></div>
+    </div>
+  </div>
+  <div class="shot"><div class="chrome"><i></i><i></i><i></i><span>OpenSweep — Overview</span></div>
+    <img class="pic-light" src="img/overview.jpg" width="1600" height="1025" alt="OpenSweep overview: storage and memory dial, Scan button, and 3.96 GB of junk split by category">
+    <img class="pic-dark" src="img/overview-dark.jpg" width="1600" height="1025" alt="" loading="lazy">
+  </div>
+</div></div>
+
+<section id="features"><div class="wrap">
+  <div class="sec-head"><div class="n">01 — Features</div><div>
+    <h2>Nine tools, one honest window.</h2>
+    <p>Everything a paid cleaner does that’s actually worth doing — and nothing that isn’t.</p></div></div>
+
+  <div class="feat"><div class="num">01 / Smart Scan</div><div class="feat-body">
+    <div><h3>One click, then you decide.</h3>
+      <p>A full scan takes about a second. The result is a single number and a breakdown of where it comes from.</p>
+      <ul><li>App and browser caches, logs, crash reports, temp files</li><li>Developer leftovers: Xcode, npm, Gradle, Yarn</li><li>Opt-in categories like the Trash are never cleaned by default</li></ul></div>
+    <div class="frame"><img src="img/junk.jpg" width="1600" height="1025" alt="System junk list with categories, sizes and checkboxes" loading="lazy"></div></div></div>
+
+  <div class="feat"><div class="num">02 / Space Lens</div><div class="feat-body">
+    <div><h3>See where the space went.</h3>
+      <p>Every folder drawn to scale. Click a block to go inside it, and keep going until you find the culprit.</p>
+      <ul><li>Treemap and sortable list, side by side</li><li>Reveal anything in Finder or Explorer</li><li>Folders you remove go to the Trash, not into the void</li></ul></div>
+    <div class="frame"><img src="img/space.jpg" width="1600" height="1025" alt="Space Lens treemap of a home folder" loading="lazy"></div></div></div>
+
+  <div class="feat"><div class="num">03 / Large files</div><div class="feat-body">
+    <div><h3>The 18 GB video you forgot.</h3>
+      <p>Big files in your home folder, filtered by kind, with how long ago you last touched them.</p>
+      <ul><li>Video, installers, archives, audio, images, documents</li><li>App data and system folders are skipped</li></ul></div>
+    <div class="frame"><img src="img/large.jpg" width="1600" height="1025" alt="Large files list sorted by size with file type icons" loading="lazy"></div></div></div>
+
+  <div class="minis">
+    <div class="mini"><span class="n">04</span><div class="badge"><svg class="ico" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="1.5"/><path d="M16 8V4.5A1.5 1.5 0 0 0 14.5 3h-9A1.5 1.5 0 0 0 4 4.5v11A1.5 1.5 0 0 0 5.5 17H8"/></svg></div>
+      <h3>Duplicates</h3><p>Matched byte for byte. The oldest copy is kept, and you can’t delete every copy.</p></div>
+    <div class="mini"><span class="n">05</span><div class="badge"><svg class="ico" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><path d="M14 17h6"/></svg></div>
+      <h3>Uninstaller</h3><p>Removes Mac apps with their leftovers. Opens the vendor uninstaller on Windows.</p></div>
+    <div class="mini"><span class="n">06</span><div class="badge"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></div>
+      <h3>Login items</h3><p>Turn off what starts with your computer. Turn it back on any time.</p></div>
+    <div class="mini"><span class="n">07</span><div class="badge"><svg class="ico" viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0"/><path d="M5.8 12.5a9 9 0 0 1 12.4 0"/><path d="M9.2 16a4 4 0 0 1 5.6 0"/><circle cx="12" cy="19.3" r="1"/></svg></div>
+      <h3>Network</h3><p>Speed test, Wi-Fi signal and the fastest DNS server for where you are.</p></div>
+    <div class="mini"><span class="n">08</span><div class="badge"><svg class="ico" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></div>
+      <h3>Auto care <span class="mono" style="font-size:10.5px;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:1px 6px;vertical-align:2px;font-weight:400">new in 1.1</span></h3><p>A notification when the disk or Trash fills up. Optionally cleans junk by itself when the disk is nearly full.</p></div>
+  </div>
+</div></section>
+
+<section id="safety"><div class="wrap">
+  <div class="sec-head"><div class="n">02 — Safety</div><div>
+    <h2>Written so it can’t take what you didn’t give it.</h2>
+    <p>Most cleaners ask for trust. OpenSweep shows its rules, and the code that enforces them is public and tested.</p></div></div>
+  <div class="ledger">
+    <div class="yes"><h3><svg class="ico" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>What it can touch</h3><ul>
+      <li>Items inside known cache, log and temp folders<span>deleted</span></li>
+      <li>Files you pick in Large files, Duplicates or Space Lens<span>to Trash</span></li>
+      <li>Apps you choose to uninstall, plus their leftovers<span>to Trash</span></li>
+      <li>Your own login items<span>reversible</span></li></ul></div>
+    <div class="no"><h3><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>What it never touches</h3><ul>
+      <li>Browser history, passwords and cookies<span>never</span></li>
+      <li>Apple system caches and system folders<span>never</span></li>
+      <li>Anything outside your home folder<span>refused</span></li>
+      <li>The internet, unless you press a Network button<span>offline</span></li></ul></div>
+  </div>
+  <div class="flow">
+    <div><b>Scan</b><span>Read-only. Nothing changes.</span></div>
+    <div><b>Review</b><span>Every item, with its size and path.</span></div>
+    <div><b>Choose</b><span>Untick anything you want to keep.</span></div>
+    <div><b>Clean</b><span>Your own files go to the Trash first.</span></div>
+  </div>
+</div></section>
+
+<section id="network"><div class="wrap">
+  <div class="sec-head"><div class="n">03 — Network</div><div>
+    <h2>A Wi-Fi “speeder” that tells the truth.</h2>
+    <p>Measure your real speed, see your signal, and find out whether a faster DNS server would help.</p></div></div>
+  <div class="net-grid">
+    <div class="frame"><img class="pic-light" src="img/network.jpg" width="1600" height="1025" alt="Network page with Wi-Fi signal, link rate and a speedometer reading 487 Mbps" loading="lazy"><img class="pic-dark" src="img/network-dark.jpg" width="1600" height="1025" alt="" loading="lazy"></div>
+    <div>
+      <ul style="list-style:none;padding:0;margin:0;border-top:1px solid var(--rule)">
+        <li style="padding:14px 0;border-bottom:1px solid var(--rule)"><b>Speed test</b><br><span style="color:var(--ink-2);font-size:15px">Download, upload, latency and jitter in about 15 seconds.</span></li>
+        <li style="padding:14px 0;border-bottom:1px solid var(--rule)"><b>Signal and band</b><br><span style="color:var(--ink-2);font-size:15px">Plain advice when you’re on weak signal or 2.4 GHz.</span></li>
+        <li style="padding:14px 0;border-bottom:1px solid var(--rule)"><b>DNS comparison</b><br><span style="color:var(--ink-2);font-size:15px">Your current server against Cloudflare, Google, Quad9 and more.</span></li>
+      </ul>
+      <div class="honest"><b>No app can make your Wi-Fi radio faster.</b><span>The ones that claim to are guessing. OpenSweep measures what actually matters and tells you what to change.</span></div>
+    </div>
+  </div>
+</div></section>
+
+<section id="tv" class="tv"><div class="wrap">
+  <div class="sec-head"><div class="n">04 — Android TV</div><div>
+    <h2>Also on the big screen.</h2>
+    <p>A companion app built for the remote: storage overview, cache clearing, unused apps, large files on USB drives, and a network test for streaming.</p></div></div>
+  <div class="tv-row">
+    <figure><div class="screen"><img src="img/tv-storage.jpg" width="1600" height="900" alt="OpenSweep for Android TV storage screen" loading="lazy"></div><figcaption><b>Storage</b> — what’s using space on the TV</figcaption></figure>
+    <figure><div class="screen"><img src="img/tv-speed.jpg" width="1600" height="900" alt="OpenSweep for Android TV speed test" loading="lazy"></div><figcaption><b>Speed test</b> — is it the Wi-Fi or the service?</figcaption></figure>
+    <figure><div class="screen"><img src="img/tv-dns.jpg" width="1600" height="900" alt="OpenSweep for Android TV DNS comparison" loading="lazy"></div><figcaption><b>DNS</b> — a faster server for every app</figcaption></figure>
+  </div>
+  <div class="tv-facts">
+    <div><b>Status</b>Source available now</div>
+    <div><b>Works on</b>Android TV and Google TV, Android 8+</div>
+    <div><b>Stores</b>Google Play and F-Droid, coming</div>
+    <div style="margin-left:auto"><a class="btn line" href="https://github.com/xtuae/opensweep/tree/main/opensweep-tv">View the TV source</a></div>
+  </div>
+</div></section>
+
+<section id="download"><div class="wrap">
+  <div class="sec-head"><div class="n">05 — Download</div><div>
+    <h2>Free for everyone. Forever.</h2>
+    <p>Every download is built from the public source code, with a checksum so you can confirm it hasn’t been changed.</p></div></div>
+  <table class="dl">
+    <tr data-os="mac"><td><div class="os"><span class="badge"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M2 20h20"/></svg></span><div><b>macOS</b><small>Apple Silicon · macOS 12+</small></div></div></td>
+      <td class="file">OpenSweep-macos.zip · 8.8 MB</td><td><span class="tag ok">available</span></td>
+      <td><a class="btn hot" href="https://github.com/xtuae/opensweep/releases/latest/download/OpenSweep-macos.zip">Download</a></td></tr>
+    <tr data-os="win"><td><div class="os"><span class="badge"><svg class="ico" viewBox="0 0 24 24"><path d="M3 5.5l8-1.2v7.2H3zM13 4l8-1.2v8.7h-8zM3 13h8v7.2l-8-1.2zM13 13h8v8.7l-8-1.2z"/></svg></span><div><b>Windows</b><small>Windows 10 and 11 · 64-bit</small></div></div></td>
+      <td class="file">OpenSweep-windows.zip</td><td><span class="tag soon">coming soon</span></td>
+      <td><a class="btn line" href="#source">Run from source</a></td></tr>
+    <tr data-os="linux"><td><div class="os"><span class="badge"><svg class="ico" viewBox="0 0 24 24"><path d="M4 17l6-6-6-6M12 19h8"/></svg></span><div><b>Linux</b><small>x86_64 · Ubuntu, Fedora, Arch…</small></div></div></td>
+      <td class="file">OpenSweep-linux.tar.gz</td><td><span class="tag soon">coming soon</span></td>
+      <td><a class="btn line" href="#source">Run from source</a></td></tr>
+  </table>
+  <div class="cols">
+    <div class="code"><h3>First launch on a Mac</h3><p>The app isn’t code-signed yet, so macOS asks once. Right-click <span class="mono">OpenSweep.app</span>, choose Open, then Open again.</p>
+      <pre><span class="c"># optional: verify your download</span>
+shasum -a 256 -c SHA256SUMS.txt</pre></div>
+    <div class="code" id="source"><h3>Run from source, on any system</h3><p>Needs Python 3.9 or newer. Nothing else to install.</p>
+      <pre>git clone https://github.com/xtuae/opensweep
+cd opensweep
+python3 run.py</pre></div>
+  </div>
+  <div class="ghband"><div><h3>Built in the open.</h3><p>Read every line, report a bug, suggest a feature or send a fix. A star helps other people find a cleaner that doesn’t spy on them.</p></div>
+    <div class="row"><a class="star lg" href="https://github.com/xtuae/opensweep" aria-label="Star OpenSweep on GitHub"><svg class="ico gh-mark" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" stroke="none" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span class="lbl">Star</span><span class="cnt" data-stars><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg><b>—</b></span></a><a class="btn line lg" href="https://github.com/xtuae/opensweep"><svg class="ico " viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" stroke="none" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg> View on GitHub</a></div></div>
+</div></section>
+
+<section id="faq"><div class="wrap">
+  <div class="sec-head"><div class="n">06 — Questions</div><div><h2>Asked often.</h2></div></div>
+  <div class="faq">
+    <details><summary>Is it really free? What’s the catch?</summary><p>There isn’t one. OpenSweep is MIT-licensed open source. There’s no paid tier, no feature held back, no data collected and nothing bundled in the installer.</p></details>
+    <details><summary>Why doesn’t it have a RAM booster or a “speed up” button?</summary><p>Because they don’t work. Modern operating systems manage memory better than any one-click booster; forcing memory free usually makes the next app launch slower. OpenSweep only includes tools that do what they say.</p></details>
+    <details><summary>Can it delete something important by accident?</summary><p>Junk cleaning only removes items inside known cache, log and temp folders, and every path is re-checked before deletion. Your own files — large files, duplicates, folders, apps — go to the Trash, where you can restore them. These rules are covered by automated tests that run on every change.</p></details>
+    <details><summary>Why does macOS or Windows warn me when I first open it?</summary><p>Code-signing certificates cost money each year, and the 1.0 builds aren’t signed yet. The warning is about the missing signature, not about anything the app does. You can check the download against <span class="mono">SHA256SUMS.txt</span>, or run it straight from the source code.</p></details>
+    <details><summary>Does it send anything over the internet?</summary><p>No. The interface runs on your own computer at 127.0.0.1 and isn’t reachable from your network. The only connections it ever makes are the speed test and DNS comparison, and only when you press those buttons.</p></details>
+    <details><summary>Who makes OpenSweep?</summary><p>OpenSweep is built and maintained by Xtreme Technologies and released for everyone to use, read and improve. Bug reports and contributions are welcome on GitHub.</p></details>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="wrap foot">
+  <div><div class="co">Xtreme Technologies</div><div class="fine">OpenSweep v1.0.0 · MIT licence<br>© 2026 Xtreme Technologies</div>
+    <div class="theme" id="theme"><button data-t="auto">Auto</button><button data-t="light">Light</button><button data-t="dark">Dark</button></div></div>
+  <div><h4>Product</h4><a href="#features">Features</a><a href="#safety">Safety</a><a href="#network">Network</a><a href="#tv">Android TV</a><a href="#download">Download</a></div>
+  <div><h4>Project</h4><a href="https://github.com/xtuae/opensweep">Source code</a><a href="https://github.com/xtuae/opensweep/releases">Releases</a><a href="https://github.com/xtuae/opensweep/issues">Report a problem</a><a href="https://github.com/xtuae/opensweep/blob/main/LICENSE">Licence</a></div>
+</div></footer>
+
+<script>
+// Offer the right download for this visitor's system.
+(function(){
+  const ua = navigator.userAgent, os = /Windows/i.test(ua) ? "win" : /Mac/i.test(ua) && !/iPhone|iPad/i.test(ua) ? "mac" : /Linux|X11/i.test(ua) && !/Android/i.test(ua) ? "linux" : null;
+  if (os) document.querySelector(`tr[data-os="${os}"]`)?.classList.add("me");
+  if (os === "win" || os === "linux") {
+    const a = document.getElementById("primary");
+    a.href = "#source"; document.getElementById("primary-label").textContent = "Run on " + (os === "win" ? "Windows" : "Linux");
+    document.getElementById("primary-size").textContent = "from source";
+  }
+})();
+// Live star count from GitHub's public API (no tracking, no third-party script).
+fetch("https://api.github.com/repos/xtuae/opensweep").then(r => r.ok ? r.json() : null).then(d => {
+  if (!d || typeof d.stargazers_count !== "number") return;
+  const n = d.stargazers_count, txt = n >= 1000 ? (n/1000).toFixed(n >= 10000 ? 0 : 1) + "k" : String(n);
+  if (n > 0) document.querySelectorAll("[data-stars]").forEach(c => { c.querySelector("b").textContent = txt; c.style.display = "flex"; });
+}).catch(() => {});
+// Theme switch (remembered per browser).
+(function(){
+  let t = "auto"; try { t = localStorage.getItem("os.site.theme") || "auto"; } catch (e) {}
+  const apply = () => { t === "auto" ? document.documentElement.removeAttribute("data-theme") : document.documentElement.dataset.theme = t;
+    document.querySelectorAll("#theme button").forEach(b => b.classList.toggle("on", b.dataset.t === t)); };
+  document.querySelectorAll("#theme button").forEach(b => b.onclick = () => { t = b.dataset.t; try { localStorage.setItem("os.site.theme", t); } catch (e) {} apply(); });
+  apply();
+})();
+</script>
+</body>
+</html>

@@ -20,7 +20,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import core, network
+from . import core, monitor, network
 
 TOKEN = secrets.token_urlsafe(24)
 UI_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "ui"
@@ -142,6 +142,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, core.system_info())
             if path == "/api/startup":
                 return self._send(200, core.list_startup())
+            if path == "/api/monitor":
+                return self._send(200, monitor.status())
             if path.startswith("/api/job/"):
                 job = _jobs.get(path.rsplit("/", 1)[1])
                 return self._send(200, job_view(job)) if job else self._send(404, {"error": "no job"})
@@ -209,6 +211,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"job": start_job("dns", network.dns_benchmark)})
             if path == "/api/net/flush":
                 return self._send(200, network.flush_dns())
+            if path == "/api/monitor/settings":
+                try:
+                    return self._send(200, monitor.save_settings(b.get("settings", {})))
+                except ValueError as e:
+                    return self._send(400, {"error": str(e)})
+            if path == "/api/monitor/check":
+                return self._send(200, monitor.check_once())
+            if path == "/api/monitor/test":
+                ok = monitor.notify("OpenSweep notifications work", "You'll see alerts like this when space runs low.")
+                return self._send(200, {"ok": ok})
             if path == "/api/startup/toggle":
                 core.set_startup(b["id"], bool(b["enable"]))
                 return self._send(200, {"ok": True})
@@ -242,7 +254,19 @@ def main(argv=None):
     ap.add_argument("--port", type=int, default=0, help="port to listen on (default: random)")
     ap.add_argument("--no-browser", action="store_true", help="don't open the interface automatically")
     ap.add_argument("--keep-alive", action="store_true", help="don't exit when the interface is closed")
+    ap.add_argument("--monitor", action="store_true", help="run low-space checks in the background, no window")
     args = ap.parse_args(argv)
+
+    if args.monitor:
+        print(f"{core.APP_NAME} monitor running (settings: {monitor.config_dir() / 'settings.json'})")
+        try:
+            monitor.run_forever()
+        except KeyboardInterrupt:
+            pass
+        return
+
+    # While the app is open, run the checks too (they do nothing unless enabled).
+    threading.Thread(target=monitor.run_forever, daemon=True).start()
 
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     url = f"http://127.0.0.1:{server.server_address[1]}/"

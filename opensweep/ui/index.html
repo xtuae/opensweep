@@ -174,6 +174,25 @@ dialog::backdrop{background:rgba(20,20,18,.45)}
 .dlg-f{display:flex;justify-content:flex-end;gap:8px;padding:16px 24px;border-top:1px solid var(--rule)}
 
 
+
+input[type=checkbox].tg{appearance:none;width:42px;height:24px;border-radius:99px;background:var(--rule-2);position:relative;cursor:pointer;flex:none;transition:background .15s;margin:0;border:0;display:block}
+input[type=checkbox].tg::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border:0;border-radius:50%;background:var(--sheet);transition:transform .15s;box-shadow:0 1px 2px #0003}
+input[type=checkbox].tg:checked{background:var(--accent)} input[type=checkbox].tg:checked::after{transform:translateX(18px)}
+input[type=checkbox].tg:disabled{opacity:.4;cursor:default}
+.opt{display:grid;grid-template-columns:1fr auto;gap:24px;align-items:center;padding:16px 0;border-bottom:1px solid var(--rule)}
+.opt b{font-weight:600;display:block;margin-bottom:2px}
+.opt span{color:var(--ink-2);font-size:13px}
+.opt .warnline{margin-top:6px}
+.opt.sub{padding-left:24px;border-left:2px solid var(--rule)}
+.num-in{width:72px;text-align:right}
+.inl{display:inline-flex;align-items:center;gap:6px;font:13px var(--mono);color:var(--ink-2)}
+.thr{position:relative}
+.thr .mk{position:absolute;top:-4px;bottom:-4px;width:2px}
+.lvl{font:11px var(--mono);text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:4px}
+.lvl.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent)}
+.lvl.low{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}
+.lvl.critical{color:var(--danger);background:color-mix(in srgb,var(--danger) 14%,transparent)}
+
 /* graphics */
 .ico{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
 .btn{display:inline-flex;align-items:center;gap:8px;border-radius:6px}
@@ -290,6 +309,8 @@ const ICONS={
  arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',
  up:'<path d="M12 19V5M6 11l6-6 6 6"/>', down:'<path d="M12 5v14M6 13l6 6 6-6"/>',
  bolt:'<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
+ care:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+ check:'<path d="M5 12l5 5 9-10"/>',
  refresh:'<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
  chip:'<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
  user_cache:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
@@ -371,7 +392,7 @@ const PAGES = [
   ["Clean"],
   ["junk","System junk"],["large","Large files"],["dupes","Duplicates"],["space","Space lens"],
   ["Tune"],
-  ["apps","Uninstaller"],["startup","Login items"],["net","Network"],
+  ["apps","Uninstaller"],["startup","Login items"],["net","Network"],["care","Auto care"],
 ];
 let n=0;
 for (const p of PAGES) {
@@ -379,7 +400,7 @@ for (const p of PAGES) {
   n++; $("#idx").insertAdjacentHTML("beforeend",`<button data-p="${p[0]}"><span class="n">${ic(p[0])}</span><span>${p[1]}</span><span class="num">${String(n).padStart(2,"0")}</span></button>`);
 }
 $("#idx").querySelectorAll("button").forEach(b=>b.onclick=()=>go(b.dataset.p));
-const VIEWS = {home,junk,large,dupes,space,apps,startup,net};
+const VIEWS = {home,junk,large,dupes,space,apps,startup,net,care};
 function go(p){
   if (currentJob) api("/api/job/cancel",{id:currentJob}).catch(()=>{});
   $("#idx").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.p===p));
@@ -399,16 +420,16 @@ const header = (p, title, lede, right="") => `<div class="head"><div class="head
   $("#theme").querySelectorAll("button").forEach(b=>b.onclick=()=>{t=b.dataset.t;try{localStorage.setItem("os.theme",t)}catch{}apply();});
   apply();
 })();
-let SYS=null;
+let SYS=null; let OSN="";
 async function refreshGauge(){
   try{ SYS=await api("/api/system"); }catch{ return; }
   const d=SYS.disk, f=d.used/d.total;
-  $("#ver").textContent=SYS.version;
+  $("#ver").textContent=SYS.version; OSN=SYS.os;
   $("#gauge").innerHTML=`<div class="lbl"><span>Disk</span><span>${fmt(d.free)} free</span></div><div class="track ticks ${f>.85?"hi":""}"><i style="width:${f*100}%"></i></div>`;
 }
 
 /* ------------------------------------------------------------ 01 overview */
-const TOOLS=[["junk","Caches, logs and temp files apps leave behind"],["large","Find the biggest files you forgot about"],["dupes","Identical copies wasting space"],["space","A map of what fills your disk"],["apps","Remove apps and their leftovers"],["startup","Choose what runs when you log in"],["net","Speed test, Wi-Fi signal and DNS"]];
+const TOOLS=[["junk","Caches, logs and temp files apps leave behind"],["large","Find the biggest files you forgot about"],["dupes","Identical copies wasting space"],["space","A map of what fills your disk"],["apps","Remove apps and their leftovers"],["startup","Choose what runs when you log in"],["net","Speed test, Wi-Fi signal and DNS"],["care","Alerts when space runs low, auto-clean when full"]];
 function ring(r, frac, color, w){ const c=2*Math.PI*r; return `<circle cx="130" cy="130" r="${r}" fill="none" stroke="var(--paper-2)" stroke-width="${w}"/><circle cx="130" cy="130" r="${r}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${(c*frac).toFixed(1)} ${c.toFixed(1)}" style="transition:stroke-dasharray .9s cubic-bezier(.2,.7,.2,1)"/>`; }
 async function home(m){
   m.innerHTML=`${header("home","Your computer, at a glance.","Run a Smart Scan to find caches, logs and temporary files that are safe to delete. Nothing is removed until you have seen it.")}
@@ -416,7 +437,7 @@ async function home(m){
       <button class="core" id="go" aria-label="Run Smart Scan"><span>${ic("scan")}<b>Scan</b><small>Smart Scan</small></span></button></div>
       <div><div class="keys" id="keys"></div><div class="row" style="margin-top:20px"><button class="btn hot lg" id="go2">${ic("scan")} Run Smart Scan</button><button class="btn line lg" data-go="space">${ic("space")} Open Space Lens</button></div></div></div>
     <div id="out"></div>
-    <section style="border:0;padding-top:30px"><div class="sec-h"><h2>Tools</h2><small class="mono">press 1–8 to jump</small></div>
+    <section style="border:0;padding-top:30px"><div class="sec-h"><h2>Tools</h2><small class="mono">press 1–9 to jump</small></div>
       <div class="tiles">${TOOLS.map(([k,d])=>`<button class="tile" data-go="${k}"><span class="badge">${ic(k)}</span><h3>${label(k)}</h3><p>${d}</p><span class="go">Open ${ic("arrow")}</span></button>`).join("")}</div></section>`;
   m.querySelectorAll("[data-go]").forEach(t=>t.onclick=()=>go(t.dataset.go));
   await refreshGauge();
@@ -500,7 +521,7 @@ async function large(m){
     let kind="all"; const kinds=["all",...new Set(res.map(f=>f.kind))];
     const draw=()=>{ const list=res.filter(f=>kind==="all"||f.kind===kind), max=list[0]?.size||1;
       $("#out").innerHTML=`<section style="padding-bottom:12px"><div class="seg">${kinds.map(k=>`<button data-k="${k}" class="${k===kind?"on":""}">${k}<i>${k==="all"?res.length:res.filter(f=>f.kind===k).length}</i></button>`).join("")}</div></section>
-        <table class="tbl"><tbody>${list.map((f,i)=>`<tr><td><input type="checkbox" data-i="${i}"></td><td style="width:42px"><span class="badge sm" title="${f.kind}">${ic(f.kind)}</span></td><td><span class="t">${esc(f.name)}</span><span class="p">${esc(f.path)}</span><div class="bar" style="width:${f.size/max*100}%"></div></td><td class="r p mono hide-sm" style="color:var(--ink-3)">${ago(f.mtime)}</td><td class="r"><button class="ib" title="Show in folder" data-r="${esc(f.path)}">${ic("folder")}</button></td><td class="r sz">${fmt(f.size)}</td></tr>`).join("")}</tbody></table>
+        <table class="tbl"><tbody>${list.map((f,i)=>`<tr><td><input type="checkbox" data-i="${i}"></td><td style="width:42px"><span class="badge sm" title="${f.kind}">${ic(f.kind)}</span></td><td><span class="t">${esc(f.name)}</span><span class="p">${esc(f.path)}</span><div class="bar" style="width:${f.size/max*100}%"></div></td><td class="r hide-sm"><span class="mono" style="font-size:11.5px;color:var(--ink-3);white-space:nowrap">${ago(f.mtime)}</span></td><td class="r"><button class="ib" title="Show in folder" data-r="${esc(f.path)}">${ic("folder")}</button></td><td class="r sz">${fmt(f.size)}</td></tr>`).join("")}</tbody></table>
         <div class="rail"><span class="sum" id="sum"></span><button class="btn hot" id="del">${ic("trash")} Move to Trash</button></div>`;
       $("#out").querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{kind=b.dataset.k;draw();});
       wireReveal($("#out")); const sel=selectable($("#out"),list,$("#sum"));
@@ -519,7 +540,7 @@ async function dupes(m){
     $("#out").innerHTML=`<section><p class="kicker">Recoverable</p><div class="big">${big(wasted)}</div><p class="lede" style="margin:10px 0 0">${res.length.toLocaleString()} sets of identical files.</p></section>`+
       res.slice(0,500).map((g,gi)=>`<section style="padding:16px 0"><div class="sec-h"><h2>${esc(g.files[0].name)}</h2><small class="mono">${g.files.length} × ${fmt(g.size)}</small></div>
         <table class="tbl">${g.files.map((f,fi)=>`<tr><td><input type="checkbox" data-g="${gi}" data-f="${fi}" ${fi?"checked":""}></td><td><span class="p" style="color:var(--ink-2)">${esc(f.path)}</span></td>
-        <td class="r">${fi?"":'<span class="tag ok">keep</span>'}</td><td class="r p mono hide-sm" style="color:var(--ink-3)">${ago(f.mtime)}</td><td class="r"><button class="ib" title="Show in folder" data-r="${esc(f.path)}">${ic("folder")}</button></td></tr>`).join("")}</table></section>`).join("")+
+        <td class="r">${fi?"":'<span class="tag ok">keep</span>'}</td><td class="r hide-sm"><span class="mono" style="font-size:11.5px;color:var(--ink-3);white-space:nowrap">${ago(f.mtime)}</span></td><td class="r"><button class="ib" title="Show in folder" data-r="${esc(f.path)}">${ic("folder")}</button></td></tr>`).join("")}</table></section>`).join("")+
       `<div class="rail"><span class="sum" id="sum"></span><button class="btn hot" id="del">${ic("trash")} Move to Trash</button></div>`;
     wireReveal($("#out"));
     const upd=()=>{ const b=[...$("#out").querySelectorAll("input:checked")]; $("#sum").innerHTML=`<b>${fmt(b.reduce((a,x)=>a+res[x.dataset.g].size,0))}</b> in ${b.length} copies selected`; };
@@ -558,7 +579,7 @@ async function space(m, path){
     <p class="mono" style="font-size:11.5px;color:var(--ink-3);margin:0 0 6px">Block size = space used. Click a folder block to open it.</p>`:"";
   $("#out").innerHTML=tm+`<table class="tbl"><tbody>${res.children.map((c,i)=>`<tr><td><input type="checkbox" data-i="${i}"></td>
     <td>${c.dir?`<button class="txt" style="border:0;color:var(--ink);font-weight:500;font-size:14px" data-d="${i}">${esc(c.name)}/</button>`:`<span class="t">${esc(c.name)}</span>`}<div class="bar ${i===0?"hot":""}" style="width:${c.size/max*100}%"></div></td>
-    <td class="r p mono hide-sm" style="color:var(--ink-3)">${c.files.toLocaleString()} files</td><td class="r sz hide-sm">${pct(c.size/(res.total||1))}</td><td class="r"><button class="ib" title="Show in folder" data-r="${esc(c.path)}">${ic("folder")}</button></td><td class="r sz">${fmt(c.size)}</td></tr>`).join("")}</tbody></table>
+    <td class="r hide-sm"><span class="mono" style="font-size:11.5px;color:var(--ink-3);white-space:nowrap">${c.files.toLocaleString()} files</span></td><td class="r sz hide-sm">${pct(c.size/(res.total||1))}</td><td class="r"><button class="ib" title="Show in folder" data-r="${esc(c.path)}">${ic("folder")}</button></td><td class="r sz">${fmt(c.size)}</td></tr>`).join("")}</tbody></table>
     ${res.children.length?"":'<div class="empty"><b>Empty folder.</b></div>'}
     <div class="rail"><span class="sum" id="sum"></span><button class="btn hot" id="del">${ic("trash")} Move to Trash</button></div>`;
   wireReveal($("#out"));
@@ -660,13 +681,70 @@ async function net(m){
   $("#fl").onclick=async()=>{ $("#fl").disabled=true; try{ const r=await api("/api/net/flush",{}); toast(r.message||(r.ok?"Done":"Failed")); }catch(e){toast(e.message)} $("#fl").disabled=false; };
 }
 
+/* ------------------------------------------------------------ 09 auto care */
+async function care(m){
+  m.innerHTML=`${header("care","Auto care","Get a notification when your disk or Trash fills up, and let OpenSweep free space by itself when the disk is nearly full.")}<div id="out"><div class="prog"><div class="track ind"><i></i></div></div></div>`;
+  let st;
+  if(!SYS) await refreshGauge();
+  try{ st=await api("/api/monitor"); }catch(e){ $("#out").innerHTML=`<div class="empty"><b>Couldn’t load settings.</b><span class="err">${esc(e.message)}</span></div>`; return; }
+  const s={...st.settings}, d=st.disk;
+  const draw=()=>{
+    const fp=st.free_percent, trash=st.trash, tl=s.trash_limit_gb*1024**3;
+    $("#out").innerHTML=`
+    <div class="figs">
+      <div class="fig"><span class="badge">${ic("home")}</span><div class="k">Free space <span class="lvl ${st.level}">${st.level==="ok"?"fine":st.level==="low"?"low":"nearly full"}</span></div><div class="v">${fmt(d.free)}</div>
+        <div class="track thr"><i style="width:${100-fp}%;background:${st.level==="ok"?"var(--ink)":st.level==="low"?"var(--warn)":"var(--danger)"}"></i>
+          <span class="mk" style="left:${100-s.low_disk_percent}%;background:var(--warn)" title="Warning at ${s.low_disk_percent}% free"></span>
+          <span class="mk" style="left:${100-s.critical_percent}%;background:var(--danger)" title="Auto-clean at ${s.critical_percent}% free"></span></div>
+        <div class="s" style="margin-top:8px">${fp}% free · warn under ${s.low_disk_percent}% · clean under ${s.critical_percent}%</div></div>
+      <div class="fig"><span class="badge">${ic("trash")}</span><div class="k">Trash</div><div class="v">${trash==null?"—":fmt(trash)}</div>
+        ${trash==null?`<div class="s">${OSN==="mac"?"Needs Full Disk Access to measure":"Can’t read the Trash"}</div>`:`<div class="track ${trash>tl?"hi":""}"><i style="width:${Math.min(100,trash/tl*100)}%"></i></div><div class="s" style="margin-top:8px">alert above ${s.trash_limit_gb} GB</div>`}</div>
+      <div class="fig"><span class="badge">${ic("care")}</span><div class="k">Watching</div><div class="v" style="font-family:var(--sans);font-size:20px">${s.monitor_enabled?"On":"Off"}</div>
+        <div class="s">${s.monitor_enabled?`every ${s.check_minutes} min${st.login_item?" · starts at login":" · while the app is open"}`:"turn it on below"}</div></div>
+    </div>
+    <section><div class="sec-h"><h2>Watching</h2></div>
+      <label class="opt"><div><b>Watch disk and Trash in the background</b><span>Checks every <input class="num-in" type="number" data-k="check_minutes" min="5" max="1440" value="${s.check_minutes}"> minutes.</span></div><input type="checkbox" class="tg" data-k="monitor_enabled" ${s.monitor_enabled?"checked":""}></label>
+      <label class="opt sub"><div><b>Keep watching after a restart</b><span>Starts quietly at login, with no window. You’ll see it under Login items.</span></div><input type="checkbox" class="tg" data-k="start_at_login" ${s.start_at_login?"checked":""} ${s.monitor_enabled?"":"disabled"}></label></section>
+    <section><div class="sec-h"><h2>Notifications</h2><button class="btn line" id="test">${ic("care")} Send a test</button></div>
+      <div class="opt"><div><b>Disk running low</b><span>Notify when free space drops below either limit. At most every 6 hours.</span></div>
+        <div class="row"><span class="inl"><input class="num-in" type="number" data-k="low_disk_percent" min="1" max="50" value="${s.low_disk_percent}"> %</span><span class="inl">or <input class="num-in" type="number" data-k="low_disk_gb" min="1" max="500" value="${s.low_disk_gb}"> GB</span></div></div>
+      <div class="opt"><div><b>Trash getting big</b><span>Notify when the Trash holds more than this. At most once a day.</span></div>
+        <span class="inl"><input class="num-in" type="number" data-k="trash_limit_gb" min="1" max="500" value="${s.trash_limit_gb}"> GB</span></div></section>
+    <section><div class="sec-h"><h2>When the disk is nearly full</h2></div>
+      <label class="opt"><div><b>Clean junk automatically below <input class="num-in" type="number" data-k="critical_percent" min="1" max="25" value="${s.critical_percent}"> % free</b><span>Removes the same safe categories Smart Scan selects: app and browser caches, logs, crash reports and temp files. You’ll get a notification saying how much was freed.</span></div><input type="checkbox" class="tg" data-k="auto_clean_junk" ${s.auto_clean_junk?"checked":""}></label>
+      <label class="opt sub"><div><b>Also empty the Trash if that wasn’t enough</b><span>Only runs when cleaning junk didn’t get you back above the limit.</span><div class="warnline">Emptying the Trash is permanent. Files in it can’t be restored afterwards.</div></div><input type="checkbox" class="tg" data-k="auto_empty_trash" ${s.auto_empty_trash?"checked":""} ${s.auto_clean_junk?"":"disabled"}></label></section>
+    ${st.events.length?`<section><div class="sec-h"><h2>Recent activity</h2></div><table class="tbl"><tbody>${st.events.map(e=>`<tr><td></td><td style="width:42px"><span class="badge sm ${e.kind==="critical"||e.kind==="error"?"":"mute"}">${ic(e.kind==="trash"?"trash":e.kind==="error"?"crash":"care")}</span></td><td><span class="t" style="white-space:normal">${esc(e.message)}</span></td><td class="r"><span class="mono" style="font-size:11.5px;color:var(--ink-3)">${ago(e.time)}</span></td></tr>`).join("")}</tbody></table></section>`:""}
+    <div class="rail"><span class="sum" id="dirty">Saved</span><div class="row"><button class="btn line" id="chk">${ic("refresh")} Check now</button><button class="btn hot" id="save" disabled>${ic("check")} Save</button></div></div>`;
+    const mark=()=>{ $("#save").disabled=false; $("#dirty").innerHTML="<b>Unsaved changes</b>"; };
+    $("#out").querySelectorAll("[data-k]").forEach(el=>el.onchange=async()=>{
+      const k=el.dataset.k;
+      if(el.type==="checkbox"){
+        if(k==="auto_empty_trash"&&el.checked&&!await ask("<h3>Empty the Trash automatically?</h3><p>When your disk is nearly full and cleaning junk wasn’t enough, OpenSweep will permanently erase everything in the Trash. Nothing in it can be restored afterwards.</p>","Allow",true)){ el.checked=false; return; }
+        s[k]=el.checked;
+        if(k==="monitor_enabled"&&!el.checked) s.start_at_login=false;
+        if(k==="auto_clean_junk"&&!el.checked) s.auto_empty_trash=false;
+        draw(); mark();
+      } else { s[k]=Number(el.value); mark(); }
+    });
+    $("#save").onclick=async()=>{ try{ const saved=await api("/api/monitor/settings",{settings:s}); Object.assign(s,saved); st=await api("/api/monitor"); draw(); toast("Settings saved"); }catch(e){ toast(e.message,6000); } };
+    $("#test").onclick=async()=>{ try{ const r=await api("/api/monitor/test",{}); toast(r.ok?"Test notification sent. Check the corner of your screen.":"Notifications aren’t available on this system."); }catch(e){ toast(e.message); } };
+    $("#chk").onclick=async()=>{ $("#chk").disabled=true; try{ const r=await api("/api/monitor/check",{}); st=await api("/api/monitor"); Object.assign(s,st.settings); draw();
+      toast(r.actions.length?`Done: ${r.actions.join(", ")} alert sent`:`All good: ${fmt(r.free)} free${r.trash!=null?", Trash "+fmt(r.trash):""}`); }catch(e){ toast(e.message); $("#chk").disabled=false; } };
+  };
+  draw();
+}
+
 /* ------------------------------------------------------------ boot */
 refreshGauge();
 let start="home"; try{ start=localStorage.getItem("os.page")||"home" }catch{}
+// Deep links: #net opens a page, #net!run also starts its main action.
+const [hPage,hAct]=location.hash.slice(1).split("!");
+if (VIEWS[hPage]) start=hPage;
 go(VIEWS[start]?start:"home");
+if (hAct==="run") setTimeout(()=>($("#go")||$("#st"))?.click(),600);
 setInterval(()=>api("/api/ping").catch(()=>{}),10000);
 document.addEventListener("keydown",e=>{ if(e.target.matches("input,select,textarea")||e.metaKey||e.ctrlKey||e.altKey) return;
-  const k=parseInt(e.key,10); if(k>=1&&k<=8){ const ps=PAGES.filter(p=>p.length>1); go(ps[k-1][0]); } });
+  const k=parseInt(e.key,10); if(k>=1&&k<=9){ const ps=PAGES.filter(p=>p.length>1); go(ps[k-1][0]); } });
 </script>
 </body>
 </html>

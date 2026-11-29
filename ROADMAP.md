@@ -6,7 +6,7 @@ Ideas for after 1.0, grouped by value. Every feature keeps the founding rules:
 ## Next release (1.1) — polish what exists
 - **Faster Space Lens:** stream results as folders finish, cache sizes, sunburst/treemap view
 - **Undo log:** "Recently cleaned" history with one-click restore for anything moved to Trash
-- **Scheduled clean:** weekly reminder or automatic junk clean (caches/temp only), off by default
+- ~~**Scheduled clean**~~ — shipped as **Auto care**: low-space and Trash alerts, optional auto-clean when nearly full
 - **Exclusion list:** "never touch this folder/app" in Settings
 - **Code-signed builds:** free signing for open-source projects via SignPath Foundation (Windows); notarization for macOS
 - **Auto-update check** (opt-in, GitHub Releases only, no other network calls)
