@@ -1,0 +1,277 @@
+"""
+Local-only web server that powers the OpenSweep interface.
+
+* Listens on 127.0.0.1 only (never reachable from the network).
+* Every API call needs a random per-launch token.
+* Host header is checked to block DNS-rebinding attacks.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import secrets
+import sys
+import threading
+import time
+import traceback
+import uuid
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from . import core, network
+
+TOKEN = secrets.token_urlsafe(24)
+UI_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "ui"
+if not UI_DIR.exists():
+    UI_DIR = Path(__file__).parent / "ui"
+
+_last_ping = time.time()
+_jobs: dict[str, dict] = {}
+_jobs_lock = threading.Lock()
+_apps_cache: dict[str, dict] = {}
+
+
+# --------------------------------------------------------------------------- #
+# Background jobs (scans can take a while)
+# --------------------------------------------------------------------------- #
+
+def start_job(kind: str, fn, *args, **kwargs) -> str:
+    jid = uuid.uuid4().hex[:12]
+    job = {"id": jid, "kind": kind, "status": "running", "progress": 0.0, "message": "Starting…",
+           "result": None, "error": None, "cancel": False, "started": time.time()}
+    with _jobs_lock:
+        _jobs[jid] = job
+
+    def progress(frac, msg):
+        if frac is not None:
+            job["progress"] = round(float(frac), 3)
+        job["message"] = msg
+
+    def target():
+        try:
+            job["result"] = fn(*args, progress=progress, cancel=lambda: job["cancel"], **kwargs)
+            job["status"] = "done"
+            job["progress"] = 1.0
+        except core.Cancelled:
+            job["status"] = "cancelled"
+        except Exception as e:  # pragma: no cover - surfaced to the UI
+            traceback.print_exc()
+            job["status"] = "error"
+            job["error"] = str(e)
+
+    threading.Thread(target=target, daemon=True).start()
+    return jid
+
+
+def job_view(job: dict) -> dict:
+    return {k: v for k, v in job.items() if k != "cancel"}
+
+
+def _with_progress(fn):
+    """Adapt a function that takes progress but no cancel."""
+    def wrapped(*a, progress=None, cancel=None, **kw):
+        return fn(*a, progress=progress, **kw)
+    return wrapped
+
+
+def _apps_job(progress=None, cancel=None):
+    apps = core.list_apps(progress=progress, cancel=cancel)
+    _apps_cache.clear()
+    for a in apps:
+        _apps_cache[a["id"]] = a
+    return apps
+
+
+# --------------------------------------------------------------------------- #
+# HTTP handler
+# --------------------------------------------------------------------------- #
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "OpenSweep"
+
+    def log_message(self, fmt, *args):  # keep the console quiet
+        if os.environ.get("OPENSWEEP_DEBUG"):
+            super().log_message(fmt, *args)
+
+    # ---- helpers ----
+    def _host_ok(self) -> bool:
+        host = (self.headers.get("Host") or "").split(":")[0]
+        return host in {"127.0.0.1", "localhost"}
+
+    def _send(self, code: int, body, ctype="application/json"):
+        data = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _json_body(self) -> dict:
+        n = int(self.headers.get("Content-Length") or 0)
+        if n > 10_000_000:
+            raise OverflowError("Request too large")
+        return json.loads(self.rfile.read(n) or b"{}")
+
+    def _authed(self) -> bool:
+        return secrets.compare_digest(self.headers.get("X-Token", ""), TOKEN)
+
+    # ---- routing ----
+    def do_GET(self):
+        global _last_ping
+        if not self._host_ok():
+            return self._send(403, {"error": "bad host"})
+        path = self.path.split("?")[0]
+        if path in ("/", "/index.html"):
+            html = (UI_DIR / "index.html").read_text(encoding="utf-8").replace("__TOKEN__", TOKEN)
+            return self._send(200, html.encode(), "text/html; charset=utf-8")
+        if not path.startswith("/api/"):
+            return self._send(404, {"error": "not found"})
+        if not self._authed():
+            return self._send(401, {"error": "unauthorized"})
+        _last_ping = time.time()
+        try:
+            if path == "/api/ping":
+                return self._send(200, {"ok": True})
+            if path == "/api/system":
+                return self._send(200, core.system_info())
+            if path == "/api/startup":
+                return self._send(200, core.list_startup())
+            if path.startswith("/api/job/"):
+                job = _jobs.get(path.rsplit("/", 1)[1])
+                return self._send(200, job_view(job)) if job else self._send(404, {"error": "no job"})
+            return self._send(404, {"error": "not found"})
+        except Exception as e:
+            traceback.print_exc()
+            return self._send(500, {"error": str(e)})
+
+    def do_POST(self):
+        global _last_ping
+        if not self._host_ok():
+            return self._send(403, {"error": "bad host"})
+        if not self._authed():
+            return self._send(401, {"error": "unauthorized"})
+        _last_ping = time.time()
+        path = self.path.split("?")[0]
+        try:
+            b = self._json_body()
+            if path == "/api/scan/junk":
+                return self._send(200, {"job": start_job("junk", core.scan_junk)})
+            if path == "/api/scan/large":
+                return self._send(200, {"job": start_job("large", core.find_large_files,
+                                                         b.get("root"), float(b.get("min_mb", 100)))})
+            if path == "/api/scan/duplicates":
+                return self._send(200, {"job": start_job("dupes", core.find_duplicates,
+                                                         b.get("root"), float(b.get("min_kb", 512)))})
+            if path == "/api/scan/space":
+                return self._send(200, {"job": start_job("space", core.space_lens, b.get("path"))})
+            if path == "/api/scan/apps":
+                return self._send(200, {"job": start_job("apps", _apps_job)})
+            if path == "/api/clean/junk":
+                return self._send(200, {"job": start_job("clean", _with_progress(core.clean_junk),
+                                                         b.get("selection", {}))})
+            if path == "/api/trash":
+                return self._send(200, {"job": start_job("trash", _with_progress(core.trash_items),
+                                                         list(b.get("paths", [])))})
+            if path == "/api/job/cancel":
+                job = _jobs.get(b.get("id", ""))
+                if job:
+                    job["cancel"] = True
+                return self._send(200, {"ok": True})
+            if path == "/api/reveal":
+                core.reveal(b["path"])
+                return self._send(200, {"ok": True})
+            if path == "/api/apps/leftovers":
+                app = _apps_cache.get(b.get("id", ""))
+                if not app:
+                    return self._send(404, {"error": "unknown app"})
+                found = core.app_leftovers(app["path"]) if app["kind"] == "mac" else []
+                core.app_leftovers_cache[app["path"]] = found
+                return self._send(200, found)
+            if path == "/api/apps/uninstall":
+                app = _apps_cache.get(b.get("id", ""))
+                if not app:
+                    return self._send(404, {"error": "unknown app"})
+                res = core.uninstall_app(app, list(b.get("leftovers", [])))
+                if res.get("ok") and app["kind"] == "mac":
+                    _apps_cache.pop(app["id"], None)
+                return self._send(200, res)
+            if path == "/api/net/info":
+                return self._send(200, network.connection_info())
+            if path == "/api/net/speed":
+                return self._send(200, {"job": start_job("speed", network.speed_test)})
+            if path == "/api/net/dns":
+                return self._send(200, {"job": start_job("dns", network.dns_benchmark)})
+            if path == "/api/net/flush":
+                return self._send(200, network.flush_dns())
+            if path == "/api/startup/toggle":
+                core.set_startup(b["id"], bool(b["enable"]))
+                return self._send(200, {"ok": True})
+            return self._send(404, {"error": "not found"})
+        except OverflowError as e:
+            self.close_connection = True
+            return self._send(413, {"error": str(e)})
+        except PermissionError as e:
+            return self._send(403, {"error": str(e)})
+        except Exception as e:
+            traceback.print_exc()
+            return self._send(500, {"error": str(e)})
+
+
+# --------------------------------------------------------------------------- #
+# Entry point
+# --------------------------------------------------------------------------- #
+
+def _watchdog(server, idle_seconds: int):
+    while True:
+        time.sleep(5)
+        if time.time() - _last_ping > idle_seconds:
+            print("Interface closed — shutting down OpenSweep.")
+            server.shutdown()
+            return
+
+
+def main(argv=None):
+    import argparse
+    ap = argparse.ArgumentParser(prog="opensweep", description="Free, open-source system cleaner.")
+    ap.add_argument("--port", type=int, default=0, help="port to listen on (default: random)")
+    ap.add_argument("--no-browser", action="store_true", help="don't open the interface automatically")
+    ap.add_argument("--keep-alive", action="store_true", help="don't exit when the interface is closed")
+    args = ap.parse_args(argv)
+
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    url = f"http://127.0.0.1:{server.server_address[1]}/"
+    print(f"{core.APP_NAME} {core.VERSION} running at {url}  (press Ctrl+C to quit)")
+
+    if not args.keep_alive:
+        global _last_ping
+        _last_ping = time.time() + 60  # give the browser a minute to open
+        threading.Thread(target=_watchdog, args=(server, 45), daemon=True).start()
+
+    window_opened = False
+    if not args.no_browser:
+        try:  # Optional native window if pywebview is installed
+            import webview  # type: ignore
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            webview.create_window(core.APP_NAME, url, width=1180, height=780, min_size=(900, 600))
+            webview.start()
+            window_opened = True
+            server.shutdown()
+            return
+        except ImportError:
+            webbrowser.open(url)
+    if not window_opened:
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+    server.server_close()
+
+
+if __name__ == "__main__":
+    main()

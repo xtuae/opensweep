@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OpenSweep mark: three sweep strokes over a dust sparkle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="7"
+        android:strokeLineCap="round" android:pathData="M30,70 Q50,40 80,36" />
+    <path android:fillColor="#00000000" android:strokeColor="#CCFFFFFF" android:strokeWidth="6"
+        android:strokeLineCap="round" android:pathData="M36,80 Q56,56 82,52" />
+    <path android:fillColor="#00000000" android:strokeColor="#99FFFFFF" android:strokeWidth="5"
+        android:strokeLineCap="round" android:pathData="M44,88 Q60,72 80,68" />
+    <path android:fillColor="#FFB8F5D6"
+        android:pathData="M32,30 L35,38 L43,41 L35,44 L32,52 L29,44 L21,41 L29,38 Z" />
+</vector>

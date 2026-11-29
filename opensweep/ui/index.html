@@ -1,0 +1,672 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenSweep</title>
+<style>
+:root{
+  --paper:#f2f0ea; --paper-2:#ebe8e0; --sheet:#faf9f5; --ink:#161513; --ink-2:#5c5a54; --ink-3:#9a978e;
+  --rule:#d8d4c9; --rule-2:#c4bfb2; --accent:#3347f5; --accent-ink:#ffffff; --accent-soft:#e4e8ff; --danger:#c8361b; --ok:#2d7a4f; --warn:#b7791f;
+  --sel:#d6ddff;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",Roboto,Ubuntu,Cantarell,"Helvetica Neue",sans-serif;
+  --serif:"New York",ui-serif,"Iowan Old Style","Charter","Source Serif Pro",Georgia,serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Code","JetBrains Mono","Roboto Mono",Menlo,Consolas,monospace;
+}
+:root[data-theme="dark"]{
+  --paper:#141412; --paper-2:#1b1b18; --sheet:#181816; --ink:#ecebe6; --ink-2:#a3a198; --ink-3:#6e6c65;
+  --rule:#2c2b27; --rule-2:#3a3934; --accent:#8394ff; --accent-ink:#0b0d1c; --accent-soft:#1f2550; --danger:#ff6b4a; --sel:#2a3166;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#141412; --paper-2:#1b1b18; --sheet:#181816; --ink:#ecebe6; --ink-2:#a3a198; --ink-3:#6e6c65;
+  --rule:#2c2b27; --rule-2:#3a3934; --accent:#8394ff; --accent-ink:#0b0d1c; --accent-soft:#1f2550; --danger:#ff6b4a; --sel:#2a3166;
+}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--paper);color:var(--ink);font:14px/1.5 var(--sans);display:grid;grid-template-columns:248px 1fr;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+::selection{background:var(--sel)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+
+/* ---------- index column ---------- */
+aside{border-right:1px solid var(--rule);display:flex;flex-direction:column;height:100vh;position:sticky;top:0;padding:22px 0 18px}
+.mark{display:flex;align-items:baseline;gap:8px;padding:0 22px 26px}
+.mark b{font:600 19px/1 var(--serif);letter-spacing:-.01em}
+.mark span{font:11px var(--mono);color:var(--ink-3)}
+.idx{display:flex;flex-direction:column}
+.idx .grp{font:10.5px var(--mono);text-transform:uppercase;letter-spacing:.12em;color:var(--ink-3);padding:16px 22px 6px}
+.idx button{all:unset;cursor:pointer;display:grid;grid-template-columns:26px 1fr;align-items:baseline;padding:7px 22px;color:var(--ink-2);position:relative}
+.idx button .n{font:11px var(--mono);color:var(--ink-3)}
+.idx button:hover{color:var(--ink);background:var(--paper-2)}
+.idx button.on{color:var(--ink);font-weight:600}
+.idx button.on::after{content:"";position:absolute;right:-1px;top:6px;bottom:6px;width:2px;background:var(--accent)}
+.idx button.on .n{color:var(--accent)}
+.idx button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.fill{flex:1}
+.gauge{padding:0 22px 16px;border-top:1px solid var(--rule);padding-top:16px;margin:0}
+.gauge .lbl{display:flex;justify-content:space-between;font:11px var(--mono);color:var(--ink-2);margin-bottom:6px}
+.theme{display:flex;margin:0 22px;border:1px solid var(--rule-2)}
+.theme button{all:unset;cursor:pointer;flex:1;text-align:center;font:11px var(--mono);padding:5px 0;color:var(--ink-2)}
+.theme button+button{border-left:1px solid var(--rule-2)}
+.theme button.on{background:var(--ink);color:var(--paper)}
+.colophon{font:10.5px/1.6 var(--mono);color:var(--ink-3);padding:14px 22px 0}
+
+/* ---------- page ---------- */
+main{overflow:auto;height:100vh}
+.page{max-width:980px;padding:40px 48px 120px;animation:in .22s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(3px)}}
+.kicker{font:11px var(--mono);text-transform:uppercase;letter-spacing:.12em;color:var(--ink-3);margin:0 0 10px}
+.kicker em{font-style:normal;color:var(--accent)}
+h1{font:500 40px/1.05 var(--serif);letter-spacing:-.02em;margin:0 0 12px}
+.lede{color:var(--ink-2);max-width:56ch;margin:0 0 30px;font-size:15px}
+h2{font:600 13px var(--sans);margin:0}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;border-bottom:1px solid var(--ink);padding-bottom:22px;margin-bottom:0}
+.head .lede{margin-bottom:0}
+section{border-bottom:1px solid var(--rule);padding:22px 0}
+.sec-h{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-bottom:14px}
+.sec-h small{color:var(--ink-3);font-size:12.5px}
+.sec-h>div:first-child{flex:1;min-width:0}
+.sec-h .row{flex-wrap:nowrap}
+
+/* controls */
+.btn{border:1px solid var(--ink);background:var(--ink);color:var(--paper);padding:9px 16px;font-weight:600;border-radius:2px;transition:background .12s,color .12s;white-space:nowrap}
+.btn:hover{background:transparent;color:var(--ink)}
+.btn.hot{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.hot:hover{background:transparent;color:var(--accent)}
+.btn.line{background:transparent;color:var(--ink);border-color:var(--rule-2)}
+.btn.line:hover{border-color:var(--ink)}
+.btn.lg{padding:13px 22px;font-size:15px}
+.btn:disabled{opacity:.35;pointer-events:none}
+.txt{all:unset;cursor:pointer;color:var(--ink-2);font-size:12.5px;border-bottom:1px solid var(--rule-2)}
+.txt:hover{color:var(--accent);border-color:var(--accent)}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+select,input[type=text]{font:13px var(--mono);background:var(--sheet);color:var(--ink);border:1px solid var(--rule-2);border-radius:2px;padding:8px 10px}
+input[type=text]{width:260px}
+.seg{display:inline-flex;border:1px solid var(--rule-2)}
+.seg button{all:unset;cursor:pointer;padding:6px 12px;font:12px var(--mono);color:var(--ink-2)}
+.seg button+button{border-left:1px solid var(--rule-2)}
+.seg button.on{background:var(--ink);color:var(--paper)}
+.seg button i{font-style:normal;color:var(--ink-3);margin-left:6px}
+.seg button.on i{color:var(--paper);opacity:.6}
+input[type=checkbox]{appearance:none;width:15px;height:15px;border:1.5px solid var(--ink-2);border-radius:2px;margin:0;flex:none;cursor:pointer;display:grid;place-items:center;background:var(--sheet)}
+input[type=checkbox]:checked{background:var(--ink);border-color:var(--ink)}
+input[type=checkbox]:checked::after{content:"";width:7px;height:4px;border:2px solid var(--paper);border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
+input[type=checkbox]:disabled{opacity:.3}
+
+/* data */
+.big{font:500 64px/1 var(--mono);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.big small{font-size:22px;letter-spacing:0;color:var(--ink-2);margin-left:6px}
+.figs{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--rule)}
+.fig{padding:20px 20px 20px 0}
+.fig+.fig{border-left:1px solid var(--rule);padding-left:20px}
+.fig .k{font:10.5px var(--mono);text-transform:uppercase;letter-spacing:.12em;color:var(--ink-3)}
+.fig .v{font:500 26px/1.15 var(--mono);letter-spacing:-.03em;margin:8px 0 10px;font-variant-numeric:tabular-nums}
+.fig .s{font:11.5px var(--mono);color:var(--ink-2)}
+.track{height:6px;background:var(--paper-2);border:1px solid var(--rule);position:relative;overflow:hidden}
+.track i{position:absolute;inset:0 auto 0 0;background:var(--ink);transition:width .5s cubic-bezier(.2,.7,.2,1)}
+.track.hi i{background:var(--danger)}
+.ticks{background-image:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),var(--rule) calc(10% - 1px) 10%)}
+.stack{display:flex;height:34px;border:1px solid var(--ink);margin:18px 0 12px}
+.stack div{height:100%;min-width:2px;transition:flex-grow .5s}
+.stack div+div{border-left:1px solid var(--paper)}
+.legend{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:2px 28px}
+.legend div{display:grid;grid-template-columns:12px 1fr auto;gap:10px;align-items:center;font-size:13px;padding:5px 0;border-bottom:1px dotted var(--rule-2)}
+.legend i{width:12px;height:12px;border:1px solid var(--ink)}
+.legend .mono{font-size:12px;color:var(--ink-2)}
+.legend .off{color:var(--ink-3)}
+
+/* tables */
+.tbl{width:100%;border-collapse:collapse}
+.tbl td{padding:10px 8px;border-bottom:1px solid var(--rule);vertical-align:middle}
+.tbl tr:hover td{background:var(--paper-2)}
+.tbl td:first-child{padding-left:0;width:28px}
+.tbl td.r{text-align:right;white-space:nowrap}
+.tbl .t{font-weight:500;display:block;max-width:min(52ch,38vw);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tbl .p{display:block;font:11.5px var(--mono);color:var(--ink-3);max-width:min(70ch,44vw);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tbl .sz{font:13px var(--mono);font-variant-numeric:tabular-nums}
+.tag{font:10.5px var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--ink-2);border:1px solid var(--rule-2);padding:1px 6px;white-space:nowrap}
+.tag.hot{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+.tag.ok{color:var(--ok);border-color:var(--ok)}
+.bar{height:2px;background:var(--ink);margin-top:6px;transition:width .5s}
+.bar.hot{background:var(--accent)}
+.cat{border-bottom:1px solid var(--rule)}
+.cat-h{display:grid;grid-template-columns:28px 1fr auto 20px;gap:8px;align-items:center;padding:14px 0;cursor:pointer}
+.cat-h:hover{background:var(--paper-2)}
+.cat-h .d{color:var(--ink-2);font-size:12.5px}
+.cat-h .chev{font:12px var(--mono);color:var(--ink-3);transition:transform .15s;text-align:center}
+.cat.open .chev{transform:rotate(90deg)}
+.cat-b{display:none;padding:0 0 12px 28px;max-height:420px;overflow:auto}
+.cat.open .cat-b{display:block}
+.warnline{color:var(--danger);font-size:12.5px;margin-top:4px}
+
+/* sticky action rail */
+.rail{position:sticky;bottom:0;display:flex;justify-content:space-between;align-items:center;gap:16px;background:var(--paper);border-top:1px solid var(--ink);padding:14px 0;margin-top:-1px;z-index:2}
+.rail .sum{font:13px var(--mono);color:var(--ink-2)}
+.rail .sum b{color:var(--ink);font-weight:500}
+
+/* progress */
+.prog{padding:26px 0;border-bottom:1px solid var(--rule)}
+.prog .msg{font:13px var(--mono);color:var(--ink-2);display:flex;justify-content:space-between;margin-bottom:10px}
+.prog .live{font:500 44px/1 var(--mono);letter-spacing:-.03em;margin-bottom:16px}
+.prog .track i{transition:width .3s}
+.prog .track.ind i{width:24%!important;animation:scan 1.1s infinite cubic-bezier(.5,0,.5,1)}
+@keyframes scan{from{transform:translateX(-100%)}to{transform:translateX(420%)}}
+
+.empty{padding:40px 0;color:var(--ink-2)}
+.empty b{display:block;font:500 22px var(--serif);color:var(--ink);margin-bottom:4px}
+.err{color:var(--danger);font-size:13px}
+.note{border-left:2px solid var(--accent);padding:4px 0 4px 14px;color:var(--ink-2);font-size:13.5px;max-width:70ch;margin:18px 0 0}
+.note b{color:var(--ink)}
+.result{padding:34px 0;border-bottom:1px solid var(--rule)}
+.result .big{color:var(--ink)}
+details summary{cursor:pointer;color:var(--danger);font-size:13px;margin-top:12px}
+pre{font:11.5px/1.6 var(--mono);white-space:pre-wrap;color:var(--ink-2)}
+code{font:12.5px var(--mono);background:var(--paper-2);padding:1px 5px}
+
+.toast{position:fixed;left:272px;bottom:22px;background:var(--ink);color:var(--paper);font:12.5px var(--mono);padding:11px 16px;opacity:0;transform:translateY(6px);transition:.2s;z-index:20;pointer-events:none;max-width:480px}
+.toast.show{opacity:1;transform:none}
+dialog{border:1px solid var(--ink);border-radius:0;background:var(--sheet);color:var(--ink);padding:0;width:min(560px,92vw);box-shadow:8px 8px 0 var(--ink)}
+dialog::backdrop{background:rgba(20,20,18,.45)}
+.dlg-b{padding:24px 24px 8px}
+.dlg-b h3{font:500 24px/1.15 var(--serif);margin:0 0 10px;letter-spacing:-.01em}
+.dlg-b p{color:var(--ink-2);margin:0 0 12px}
+.dlg-f{display:flex;justify-content:flex-end;gap:8px;padding:16px 24px;border-top:1px solid var(--rule)}
+
+
+/* graphics */
+.ico{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+.btn{display:inline-flex;align-items:center;gap:8px;border-radius:6px}
+.btn .ico{width:16px;height:16px}
+.ib{all:unset;cursor:pointer;width:30px;height:30px;display:inline-grid;place-items:center;border:1px solid var(--rule-2);border-radius:6px;color:var(--ink-2);transition:.12s}
+.ib:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.ib .ico{width:15px;height:15px}
+.badge{width:38px;height:38px;border-radius:9px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);flex:none}
+.badge.lg{width:58px;height:58px;border-radius:14px}.badge.lg .ico{width:28px;height:28px}
+.badge.sm{width:30px;height:30px;border-radius:7px}.badge.sm .ico{width:15px;height:15px}
+.badge.mute{background:var(--paper-2);color:var(--ink-2)}
+.head-t{display:flex;gap:20px;align-items:flex-start}
+.head-t .badge{margin-top:2px}
+.idx button{grid-template-columns:30px 1fr auto;align-items:center}
+.idx .num{font:10.5px var(--mono);color:var(--ink-3)}
+.idx button.on{background:var(--accent-soft)}
+.idx button.on .n,.idx button.on .num{color:var(--accent)}
+.hero{display:grid;grid-template-columns:260px 1fr;gap:44px;align-items:center;padding:30px 0;border-bottom:1px solid var(--rule)}
+.dial{position:relative;width:260px;height:260px}
+.dial>svg{width:100%;height:100%;transform:rotate(-90deg)}
+.dial .core{position:absolute;inset:62px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;text-align:center;cursor:pointer;transition:transform .15s;box-shadow:0 0 0 10px var(--accent-soft)}
+.dial .core:hover{transform:scale(1.04)}
+.dial .core:disabled{cursor:default;transform:none}
+.dial .core .ico{width:30px;height:30px;margin:0 auto 6px}
+.dial .core b{font:700 19px var(--sans);display:block;letter-spacing:.01em}
+.dial .core small{font:10.5px var(--mono);opacity:.75;text-transform:uppercase;letter-spacing:.1em}
+.sweep{transform-origin:130px 130px;opacity:0}
+.dial.busy .sweep{opacity:1;animation:spin 1.3s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.keys{display:grid;gap:14px}
+.key{display:grid;grid-template-columns:14px 1fr auto;gap:14px;align-items:center;padding-bottom:13px;border-bottom:1px dotted var(--rule-2)}
+.key i{width:14px;height:14px;border-radius:50%}
+.key .k{font-weight:600}
+.key .s{font:11.5px var(--mono);color:var(--ink-2)}
+.key .v{font:500 24px var(--mono);letter-spacing:-.03em}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:12px}
+.tile{all:unset;box-sizing:border-box;border:1px solid var(--rule);background:var(--sheet);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:10px;cursor:pointer;transition:border-color .15s,transform .15s,box-shadow .15s}
+.tile:hover,.tile:focus-visible{border-color:var(--accent);transform:translateY(-2px);box-shadow:0 6px 0 -2px var(--accent-soft)}
+.tile h3{margin:4px 0 0;font:600 15px var(--sans)}
+.tile p{margin:0;color:var(--ink-2);font-size:12.5px;flex:1}
+.tile .go{font:12px var(--mono);color:var(--accent);display:flex;align-items:center;gap:6px}
+.tile .go .ico{width:14px;height:14px}
+.legend div{grid-template-columns:30px 1fr auto}
+.cat-h{grid-template-columns:28px 42px 1fr auto 20px}
+.cat-b{padding-left:70px}
+.speedo{display:grid;justify-items:center;padding:6px 0 0}
+.speedo svg{width:min(440px,100%);height:auto;overflow:visible}
+.speedo .val{font:500 54px/1 var(--mono);letter-spacing:-.04em;margin-top:6px}
+.speedo .unit{font:11px var(--mono);color:var(--ink-2);text-transform:uppercase;letter-spacing:.12em;margin:6px 0 20px}
+.needle{transition:transform .35s cubic-bezier(.2,.7,.2,1);transform-origin:200px 200px}
+.go-btn{width:100px;height:100px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);font:800 20px var(--sans);letter-spacing:.08em;cursor:pointer;box-shadow:0 0 0 10px var(--accent-soft);transition:transform .15s}
+.go-btn:hover{transform:scale(1.05)} .go-btn:disabled{opacity:.45;transform:none;cursor:default}
+.tmap{position:relative;height:340px;border:1px solid var(--ink);margin:18px 0 8px;background:var(--paper-2);overflow:hidden;border-radius:8px}
+.tmap .blk{position:absolute;box-shadow:inset 0 0 0 1px var(--paper);padding:8px 9px;overflow:hidden;transition:filter .12s;display:flex;flex-direction:column;justify-content:flex-end}
+.tmap .blk.dir{cursor:pointer}
+.tmap .blk:hover{filter:brightness(1.1) saturate(1.1)}
+.tmap .blk b{display:block;font:600 12.5px/1.25 var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tmap .blk small{font:11px var(--mono);opacity:.8}
+.bars4{display:inline-flex;gap:3px;align-items:flex-end;height:20px;vertical-align:middle;margin-right:8px}
+.bars4 i{width:5px;border-radius:1px;background:var(--paper-2);border:1px solid var(--rule-2)}
+.bars4 i.on{background:var(--accent);border-color:var(--accent)}
+.fig .badge{margin-bottom:12px}
+
+@media (max-width:1100px){.tbl .hide-sm{display:none}}
+@media (max-width:860px){
+  .hero{grid-template-columns:1fr;justify-items:center}
+  .cat-b{padding-left:28px}
+  body{grid-template-columns:1fr}
+  aside{position:static;height:auto;border-right:0;border-bottom:1px solid var(--rule);padding:14px 0 0}
+  .mark{padding:0 16px 10px}
+  .idx{flex-direction:row;overflow-x:auto;border-top:1px solid var(--rule)}
+  .idx .grp,.gauge,.theme,.colophon,.fill{display:none}
+  .idx button{display:block;padding:10px 14px;white-space:nowrap}
+  .idx button .n{display:none}
+  .idx button.on::after{right:14px;left:14px;top:auto;bottom:0;width:auto;height:2px}
+  main{height:auto}
+  .page{padding:26px 16px 100px}
+  h1{font-size:32px}
+  .big{font-size:48px}
+  .figs{grid-template-columns:1fr}
+  .fig+.fig{border-left:0;padding-left:0;border-top:1px solid var(--rule)}
+  .toast{left:16px;right:16px}
+  input[type=text]{width:100%}
+}
+</style>
+</head>
+<body>
+<aside>
+  <div class="mark"><b>OpenSweep</b><span id="ver">1.0</span></div>
+  <div class="idx" id="idx"></div>
+  <div class="fill"></div>
+  <div class="gauge" id="gauge"></div>
+  <div class="theme" id="theme"><button data-t="auto">Auto</button><button data-t="light">Light</button><button data-t="dark">Dark</button></div>
+  <div class="colophon">Free software, MIT licence.<br>Runs locally. Sends nothing.</div>
+</aside>
+<main id="main"></main>
+<div class="toast" id="toast" role="status"></div>
+<dialog id="dlg"><div class="dlg-b" id="dlgBody"></div><div class="dlg-f"><button class="btn line" id="dlgNo">Cancel</button><button class="btn" id="dlgYes">Continue</button></div></dialog>
+
+<script>
+const TOKEN = "__TOKEN__";
+const ICONS={
+ home:'<path d="M4 15a8 8 0 1 1 16 0"/><path d="M12 15l3.5-4.5"/><circle cx="12" cy="15" r="1.3"/><path d="M4 19h16"/>',
+ junk:'<path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/>',
+ large:'<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/><path d="M12 17v-6M9.5 13.5L12 11l2.5 2.5"/>',
+ dupes:'<rect x="8" y="8" width="12" height="13" rx="1.5"/><path d="M16 8V4.5A1.5 1.5 0 0 0 14.5 3h-9A1.5 1.5 0 0 0 4 4.5v11A1.5 1.5 0 0 0 5.5 17H8"/>',
+ space:'<circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.4 6.4"/><path d="M12 12H3"/>',
+ apps:'<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><path d="M14 17h6"/>',
+ startup:'<path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/>',
+ net:'<path d="M2.5 9a14 14 0 0 1 19 0"/><path d="M5.8 12.5a9 9 0 0 1 12.4 0"/><path d="M9.2 16a4 4 0 0 1 5.6 0"/><circle cx="12" cy="19.3" r="1"/>',
+ scan:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+ trash:'<path d="M4 7h16M9 7V4.5h6V7M6 7l1 13h10l1-13"/>',
+ folder:'<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/>',
+ arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',
+ up:'<path d="M12 19V5M6 11l6-6 6 6"/>', down:'<path d="M12 5v14M6 13l6 6 6-6"/>',
+ bolt:'<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
+ refresh:'<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
+ chip:'<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+ user_cache:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+ browser_cache:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+ logs:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+ crash:'<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17h.01"/>',
+ temp:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ dev:'<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/>',
+ updates:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+ video:'<rect x="3" y="6" width="13" height="12" rx="1.5"/><path d="M16 10l5-3v10l-5-3"/>',
+ image:'<rect x="3" y="4" width="18" height="16" rx="1.5"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-9 9"/>',
+ audio:'<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+ archive:'<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v11h14V9M10 13h4"/>',
+ installer:'<path d="M12 3v12M7 10l5 5 5-5"/><rect x="3" y="15" width="18" height="6" rx="1.5"/>',
+ document:'<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+ other:'<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>',
+};
+const CAT_ICON={user_cache:"user_cache",browser_cache:"browser_cache",inet_cache:"browser_cache",logs:"logs",crash:"crash",temp:"temp",xcode:"dev",dev:"dev",ios_updates:"updates",win_update:"updates",thumbs:"image",trash:"trash"};
+const ic=n=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]||ICONS.other}</svg>`;
+const ACC=[100,80,62,46,32,22].map(p=>`color-mix(in srgb,var(--accent) ${p}%,var(--paper))`);
+const accText=i=>i<3?"var(--accent-ink)":"var(--ink)";
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = b => { if (!b) return "0 B"; const u=["B","KB","MB","GB","TB"]; const i=Math.min(4,Math.floor(Math.log(b)/Math.log(1024))); return (b/1024**i).toFixed(i>1?2:i?1:0)+" "+u[i]; };
+const big = b => { const s=fmt(b).split(" "); return `${s[0]}<small>${s[1]}</small>`; };
+const ago = t => { const d=(Date.now()/1000-t)/86400; return d<1?"today":d<2?"yesterday":d<30?Math.round(d)+" d ago":d<365?Math.round(d/30)+" mo ago":(d/365).toFixed(1)+" yr ago"; };
+const pct = f => Math.round(f*100)+"%";
+
+async function api(path, body) {
+  const r = await fetch(path, {method: body===undefined?"GET":"POST", headers: {"X-Token": TOKEN, "Content-Type":"application/json"}, body: body===undefined?undefined:JSON.stringify(body)});
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+function toast(msg, ms=3800){ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"), ms); }
+function ask(html, yes="Continue", hot=false){
+  return new Promise(res=>{ const d=$("#dlg"); $("#dlgBody").innerHTML=html; const y=$("#dlgYes"); y.textContent=yes; y.className="btn"+(hot?" hot":"");
+    $("#dlgNo").onclick=()=>{d.close();res(false)}; y.onclick=()=>{d.close();res(true)}; d.oncancel=()=>res(false); d.showModal(); });
+}
+
+let currentJob=null;
+async function runJob(path, body, el, opts={}) {
+  const live=!!opts.live;
+  const {job} = await api(path, body||{});
+  currentJob = job;
+  el.innerHTML = `<div class="prog">${live?'<div class="live mono" data-live>—</div>':""}<div class="msg"><span data-msg>Starting</span><span data-pct></span></div>
+    <div class="track ind" data-bar><i style="width:0"></i></div><div style="margin-top:12px"><button class="txt" data-cancel>Cancel</button></div></div>`;
+  el.querySelector("[data-cancel]").onclick = () => api("/api/job/cancel", {id: job});
+  for (;;) {
+    await new Promise(r=>setTimeout(r, 300));
+    const j = await api("/api/job/"+job);
+    const bar = el.querySelector("[data-bar]"); if (!bar) return null;
+    const msg = j.message || "";
+    if (live) { const m=msg.match(/^(\w+)\s+([\d.]+\s*\w+)/); el.querySelector("[data-live]").textContent = m?m[2]:"—"; el.querySelector("[data-msg]").textContent = m?m[1]:msg; }
+    else el.querySelector("[data-msg]").textContent = msg;
+    opts.onMsg?.(msg, j);
+    if (j.progress>0 && j.progress<1){ bar.classList.remove("ind"); bar.firstElementChild.style.width=(j.progress*100)+"%"; el.querySelector("[data-pct]").textContent=pct(j.progress); }
+    else bar.classList.add("ind");
+    if (j.status==="done"){ el.innerHTML=""; return j.result; }
+    if (j.status==="cancelled"){ el.innerHTML=`<div class="empty"><b>Stopped.</b>Nothing was changed.</div>`; return null; }
+    if (j.status==="error"){ el.innerHTML=`<div class="empty"><b>That didn’t work.</b><span class="err">${esc(j.error)}</span></div>`; return null; }
+  }
+}
+const reveal = p => api("/api/reveal",{path:p}).catch(e=>toast(e.message));
+const wireReveal = el => el.querySelectorAll("[data-r]").forEach(b=>b.onclick=e=>{e.stopPropagation();reveal(b.dataset.r)});
+
+function result(r, el, extra=""){
+  const moved = r.moved!=null;
+  el.innerHTML=`<div class="result"><p class="kicker">${moved?"Moved to Trash":"Cleaned"}</p><div class="big">${big(r.freed)}</div>
+   <p class="lede" style="margin:14px 0 0">${(r.removed??r.moved??0).toLocaleString()} item${(r.removed??r.moved)===1?"":"s"} ${moved?"moved to the Trash. You can put them back from there until you empty it.":"removed. Apps will rebuild what they need."}</p>
+   ${r.errors?.length?`<details><summary>${r.errors.length} skipped — in use or protected</summary><pre>${esc(r.errors.join("\n"))}</pre></details>`:""}${extra}</div>`;
+  refreshGauge();
+}
+
+/* ------------------------------------------------------------ navigation */
+const PAGES = [
+  ["home","Overview"],
+  ["Clean"],
+  ["junk","System junk"],["large","Large files"],["dupes","Duplicates"],["space","Space lens"],
+  ["Tune"],
+  ["apps","Uninstaller"],["startup","Login items"],["net","Network"],
+];
+let n=0;
+for (const p of PAGES) {
+  if (p.length===1) { $("#idx").insertAdjacentHTML("beforeend",`<div class="grp">${p[0]}</div>`); continue; }
+  n++; $("#idx").insertAdjacentHTML("beforeend",`<button data-p="${p[0]}"><span class="n">${ic(p[0])}</span><span>${p[1]}</span><span class="num">${String(n).padStart(2,"0")}</span></button>`);
+}
+$("#idx").querySelectorAll("button").forEach(b=>b.onclick=()=>go(b.dataset.p));
+const VIEWS = {home,junk,large,dupes,space,apps,startup,net};
+function go(p){
+  if (currentJob) api("/api/job/cancel",{id:currentJob}).catch(()=>{});
+  $("#idx").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.p===p));
+  const m=$("#main"); m.innerHTML='<div class="page" id="page"></div>'; m.scrollTop=0;
+  VIEWS[p]($("#page"));
+  try{localStorage.setItem("os.page",p)}catch{}
+}
+function num(p){ let i=0; for (const x of PAGES){ if(x.length>1){ i++; if(x[0]===p) return String(i).padStart(2,"0"); } } }
+const label = k => PAGES.find(x=>x[0]===k)[1];
+const header = (p, title, lede, right="") => `<div class="head"><div class="head-t"><span class="badge lg">${ic(p)}</span><div><p class="kicker"><em>${num(p)}</em> &nbsp;/&nbsp; ${esc(PAGES.find(x=>x[0]===p)[1])}</p><h1>${title}</h1><p class="lede">${lede}</p></div></div>${right}</div>`;
+
+/* theme */
+(function(){
+  let t="auto"; try{t=localStorage.getItem("os.theme")||"auto"}catch{}
+  const apply=()=>{ t==="auto"?document.documentElement.removeAttribute("data-theme"):document.documentElement.dataset.theme=t;
+    $("#theme").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.t===t)); };
+  $("#theme").querySelectorAll("button").forEach(b=>b.onclick=()=>{t=b.dataset.t;try{localStorage.setItem("os.theme",t)}catch{}apply();});
+  apply();
+})();
+let SYS=null;
+async function refreshGauge(){
+  try{ SYS=await api("/api/system"); }catch{ return; }
+  const d=SYS.disk, f=d.used/d.total;
+  $("#ver").textContent=SYS.version;
+  $("#gauge").innerHTML=`<div class="lbl"><span>Disk</span><span>${fmt(d.free)} free</span></div><div class="track ticks ${f>.85?"hi":""}"><i style="width:${f*100}%"></i></div>`;
+}
+
+/* ------------------------------------------------------------ 01 overview */
+const TOOLS=[["junk","Caches, logs and temp files apps leave behind"],["large","Find the biggest files you forgot about"],["dupes","Identical copies wasting space"],["space","A map of what fills your disk"],["apps","Remove apps and their leftovers"],["startup","Choose what runs when you log in"],["net","Speed test, Wi-Fi signal and DNS"]];
+function ring(r, frac, color, w){ const c=2*Math.PI*r; return `<circle cx="130" cy="130" r="${r}" fill="none" stroke="var(--paper-2)" stroke-width="${w}"/><circle cx="130" cy="130" r="${r}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${(c*frac).toFixed(1)} ${c.toFixed(1)}" style="transition:stroke-dasharray .9s cubic-bezier(.2,.7,.2,1)"/>`; }
+async function home(m){
+  m.innerHTML=`${header("home","Your computer, at a glance.","Run a Smart Scan to find caches, logs and temporary files that are safe to delete. Nothing is removed until you have seen it.")}
+    <div class="hero"><div class="dial" id="dial"><svg viewBox="0 0 260 260" id="rings">${ring(118,0,"var(--accent)",14)}${ring(94,0,"var(--ink)",10)}</svg>
+      <button class="core" id="go" aria-label="Run Smart Scan"><span>${ic("scan")}<b>Scan</b><small>Smart Scan</small></span></button></div>
+      <div><div class="keys" id="keys"></div><div class="row" style="margin-top:20px"><button class="btn hot lg" id="go2">${ic("scan")} Run Smart Scan</button><button class="btn line lg" data-go="space">${ic("space")} Open Space Lens</button></div></div></div>
+    <div id="out"></div>
+    <section style="border:0;padding-top:30px"><div class="sec-h"><h2>Tools</h2><small class="mono">press 1–8 to jump</small></div>
+      <div class="tiles">${TOOLS.map(([k,d])=>`<button class="tile" data-go="${k}"><span class="badge">${ic(k)}</span><h3>${label(k)}</h3><p>${d}</p><span class="go">Open ${ic("arrow")}</span></button>`).join("")}</div></section>`;
+  m.querySelectorAll("[data-go]").forEach(t=>t.onclick=()=>go(t.dataset.go));
+  await refreshGauge();
+  const d=SYS.disk, mem=SYS.memory, df=d.used/d.total, mf=mem.total?mem.used/mem.total:0, dc=df>.85?"var(--danger)":"var(--accent)";
+  requestAnimationFrame(()=>{ $("#rings").innerHTML=ring(118,df,dc,14)+ring(94,mf,"var(--ink)",10)+
+    `<g class="sweep"><path d="M130 130 L248 130 A118 118 0 0 0 213 46 Z" fill="var(--accent)" opacity=".14"/></g>`; });
+  $("#keys").innerHTML=`
+    <div class="key"><i style="background:${dc}"></i><div><div class="k">Storage used${df>.85?' <span class="tag" style="color:var(--danger);border-color:var(--danger)">low space</span>':""}</div><div class="s">${fmt(d.free)} free of ${fmt(d.total)}</div></div><span class="v">${pct(df)}</span></div>
+    <div class="key"><i style="background:var(--ink)"></i><div><div class="k">Memory in use</div><div class="s">${mem.total?fmt(mem.used)+" of "+fmt(mem.total):"unavailable"}</div></div><span class="v">${mem.total?pct(mf):"—"}</span></div>
+    <div class="key"><i style="background:transparent;border:1.5px solid var(--ink-3)"></i><div><div class="k">${esc(SYS.os_pretty)}</div><div class="s">${SYS.cpu_count} cores · ${esc(SYS.arch)}${SYS.load!=null?" · load "+SYS.load:""}</div></div><span></span></div>`;
+  const scan=async()=>{
+    $("#go").disabled=$("#go2").disabled=true; $("#dial").classList.add("busy");
+    const res=await runJob("/api/scan/junk",{},$("#out"));
+    $("#go").disabled=$("#go2").disabled=false; $("#dial").classList.remove("busy"); if(!res) return;
+    const inc=res.filter(c=>c.default&&c.size), total=inc.reduce((a,c)=>a+c.size,0);
+    const sorted=[...inc].sort((a,b)=>b.size-a.size);
+    $("#out").innerHTML=`<section><p class="kicker">Safe to remove</p><div class="big">${big(total)}</div>
+      <div class="stack" style="border-radius:8px;overflow:hidden">${sorted.map((c,i)=>`<div title="${esc(c.name)} — ${fmt(c.size)}" style="flex-grow:${c.size};background:${ACC[Math.min(i,5)]}"></div>`).join("")||'<div style="flex-grow:1;background:var(--paper-2)"></div>'}</div>
+      <div class="legend">${sorted.map((c,i)=>`<div><span class="badge sm" style="background:${ACC[Math.min(i,5)]};color:${accText(i)}">${ic(CAT_ICON[c.id])}</span><span>${esc(c.name)}</span><span class="mono">${fmt(c.size)}</span></div>`).join("")}
+      ${res.filter(c=>!c.default||!c.size).map(c=>`<div class="off"><span class="badge sm mute">${ic(CAT_ICON[c.id])}</span><span>${esc(c.name)} ${c.size&&!c.default?"<span class='tag'>opt-in</span>":""}</span><span class="mono">${c.error?"no access":fmt(c.size)}</span></div>`).join("")}</div></section>
+      <div class="rail"><span class="sum">Opt-in categories are left alone.</span><div class="row"><button class="btn line" id="review">${ic("logs")} Review items</button><button class="btn hot" id="clean" ${total?"":"disabled"}>${ic("trash")} Clean ${fmt(total)}</button></div></div>`;
+    $("#review").onclick=()=>go("junk");
+    $("#clean").onclick=async()=>{ const sel={}; inc.forEach(c=>sel[c.id]=c.items.map(i=>i.path));
+      const r=await runJob("/api/clean/junk",{selection:sel},$("#out")); if(r) result(r,$("#out")); };
+  };
+  $("#go").onclick=scan; $("#go2").onclick=scan;
+}
+
+/* ------------------------------------------------------------ 02 junk */
+async function junk(m){
+  m.innerHTML=`${header("junk","System junk","Caches, logs and temporary files apps leave behind. Documents, photos and settings are never part of this list.",`<button class="btn hot lg" id="go">${ic("scan")} Scan for junk</button>`)}<div id="out"></div>`;
+  $("#go").onclick=async()=>{
+    const res=await runJob("/api/scan/junk",{},$("#out")); if(!res) return;
+    const on={}; res.forEach(c=>c.items.forEach(i=>on[c.id+"|"+i.path]=c.default));
+    const picked=()=>res.reduce((a,c)=>a+c.items.filter(i=>on[c.id+"|"+i.path]).reduce((s,i)=>s+i.size,0),0);
+    const count=()=>Object.values(on).filter(Boolean).length;
+    const max=Math.max(...res.map(c=>c.size),1);
+    $("#out").innerHTML=res.map((c,ci)=>`<div class="cat" data-c="${ci}">
+      <div class="cat-h"><input type="checkbox" class="cc" ${c.default&&c.items.length?"checked":""} ${c.items.length?"":"disabled"} aria-label="${esc(c.name)}"><span class="badge sm ${c.default?"":"mute"}">${ic(CAT_ICON[c.id])}</span>
+        <div><h2>${esc(c.name)} ${c.default?"":'<span class="tag">opt-in</span>'}</h2><div class="d">${esc(c.desc)}</div>${c.error?`<div class="warnline">${esc(c.error)}</div>`:""}<div class="bar ${c.default?"":"hot"}" style="width:${c.size/max*100}%;opacity:${c.size?1:0}"></div></div>
+        <span class="sz mono">${fmt(c.size)}</span><span class="chev">${c.items.length?"›":""}</span></div>
+      <div class="cat-b"><table class="tbl">${c.items.slice(0,300).map((i,ii)=>`<tr><td><input type="checkbox" class="ci" data-i="${ii}" ${c.default?"checked":""}></td><td><span class="t">${esc(i.name)}</span><span class="p">${esc(i.path)}</span></td><td class="r sz">${fmt(i.size)}</td></tr>`).join("")}</table>
+      ${c.items.length>300?`<p class="p mono" style="color:var(--ink-3);font-size:12px">+ ${c.items.length-300} smaller items, included with the category</p>`:""}</div></div>`).join("")
+      +`<div class="rail"><span class="sum" id="sum"></span><button class="btn hot" id="clean">${ic("trash")} Clean selected</button></div>`;
+    const upd=()=>{ $("#sum").innerHTML=`<b>${fmt(picked())}</b> in ${count().toLocaleString()} items selected`; $("#clean").disabled=!count(); };
+    document.querySelectorAll(".cat").forEach(el=>{ const c=res[el.dataset.c];
+      el.querySelector(".cat-h").onclick=e=>{ if(e.target.type!=="checkbox"&&c.items.length) el.classList.toggle("open"); };
+      el.querySelector(".cc").onchange=e=>{ c.items.forEach(i=>on[c.id+"|"+i.path]=e.target.checked); el.querySelectorAll(".ci").forEach(x=>x.checked=e.target.checked); upd(); };
+      el.querySelectorAll(".ci").forEach(x=>x.onchange=()=>{ on[c.id+"|"+c.items[x.dataset.i].path]=x.checked;
+        const all=c.items.every(i=>on[c.id+"|"+i.path]), none=c.items.every(i=>!on[c.id+"|"+i.path]); const cc=el.querySelector(".cc"); cc.checked=!none; cc.indeterminate=!all&&!none; upd(); });
+    });
+    upd();
+    $("#clean").onclick=async()=>{
+      const sel={}; res.forEach(c=>{ const p=c.items.filter(i=>on[c.id+"|"+i.path]).map(i=>i.path); if(p.length) sel[c.id]=p; });
+      if(sel.trash && !await ask("<h3>Empty the Trash as well?</h3><p>Everything currently in the Trash will be erased for good. This one can’t be undone.</p>","Erase and clean",true)) return;
+      const r=await runJob("/api/clean/junk",{selection:sel},$("#out")); if(r) result(r,$("#out"));
+    };
+  };
+}
+
+/* shared: move-to-trash flow */
+async function toTrash(paths, el, after){
+  if(!paths.length) return toast("Select something first.");
+  if(!await ask(`<h3>Move ${paths.length} item${paths.length>1?"s":""} to the Trash?</h3><p>They stay in the Trash until you empty it, so you can still restore them.</p>`,"Move to Trash")) return;
+  const r=await runJob("/api/trash",{paths},el); if(r){ result(r,el); after?.(); }
+}
+function selectable(el, list, sumEl){
+  const sel=()=>[...el.querySelectorAll("tbody input:checked, table input[data-i]:checked")].map(x=>list[x.dataset.i]);
+  const upd=()=>{ const s=sel(); sumEl.innerHTML=s.length?`<b>${fmt(s.reduce((a,f)=>a+(f.size||0),0))}</b> in ${s.length} selected`:"Nothing selected"; };
+  el.querySelectorAll("input[data-i]").forEach(x=>x.onchange=upd); upd(); return sel;
+}
+
+/* ------------------------------------------------------------ 03 large */
+async function large(m){
+  m.innerHTML=`${header("large","Large files","The biggest files in your home folder. App data, system folders and hidden files are skipped.",
+    `<div class="row"><select id="min" aria-label="Minimum size"><option value="50">50 MB +</option><option value="100" selected>100 MB +</option><option value="500">500 MB +</option><option value="1000">1 GB +</option></select><button class="btn hot" id="go">${ic("scan")} Find large files</button></div>`)}
+    <div id="out"></div>`;
+  $("#go").onclick=async()=>{
+    const res=await runJob("/api/scan/large",{min_mb:+$("#min").value},$("#out")); if(!res) return;
+    if(!res.length) return $("#out").innerHTML=`<div class="empty"><b>Nothing that large.</b>No files over ${$("#min").selectedOptions[0].text.replace(" +","")} in your home folder.</div>`;
+    let kind="all"; const kinds=["all",...new Set(res.map(f=>f.kind))];
+    const draw=()=>{ const list=res.filter(f=>kind==="all"||f.kind===kind), max=list[0]?.size||1;
+      $("#out").innerHTML=`<section style="padding-bottom:12px"><div class="seg">${kinds.map(k=>`<button data-k="${k}" class="${k===kind?"on":""}">${k}<i>${k==="all"?res.length:res.filter(f=>f.kind===k).length}</i></button>`).join("")}</div></section>
+        <table class="tbl"><tbody>${list.map((f,i)=>`<tr><td><input type="checkbox" data-i="${i}"></td><td style="width:42px"><span class="badge sm" title="${f.kind}">${ic(f.kind)}</span></td><td><span class="t">${esc(f.name)}</span><span class="p">${esc(f.path)}</span><div class="bar" style="width:${f.size/max*100}%"></div></td><td class="r p mono hide-sm" style="color:var(--ink-3)">${ago(f.mtime)}</td><td class="r"><button class="ib" title="Show in folder" data-r="${esc(f.path)}">${ic("folder")}</button></td><td class="r sz">${fmt(f.size)}</td></tr>`).join("")}</tbody></table>
+        <div class="rail"><span class="sum" id="sum"></span><button class="btn hot" id="del">${ic("trash")} Move to Trash</button></div>`;
+      $("#out").querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{kind=b.dataset.k;draw();});
+      wireReveal($("#out")); const sel=selectable($("#out"),list,$("#sum"));
+      $("#del").onclick=()=>toTrash(sel().map(f=>f.path),$("#out"));
+    }; draw();
+  };
+}
+
+/* ------------------------------------------------------------ 04 duplicates */
+async function dupes(m){
+  m.innerHTML=`${header("dupes","Duplicates","Files that are identical byte for byte. The oldest copy is kept; you can’t remove every copy of a file.",`<button class="btn hot lg" id="go">${ic("dupes")} Find duplicates</button>`)}<div id="out"></div>`;
+  $("#go").onclick=async()=>{
+    const res=await runJob("/api/scan/duplicates",{},$("#out")); if(!res) return;
+    if(!res.length) return $("#out").innerHTML=`<div class="empty"><b>No duplicates.</b>Every file over 512 KB in your home folder is unique.</div>`;
+    const wasted=res.reduce((a,g)=>a+g.wasted,0);
+    $("#out").innerHTML=`<section><p class="kicker">Recoverable</p><div class="big">${big(wasted)}</div><p class="lede" style="margin:10px 0 0">${res.length.toLocaleString()} sets of identical files.</p></section>`+
+      res.slice(0,500).map((g,gi)=>`<section style="padding:16px 0"><div class="sec-h"><h2>${esc(g.files[0].name)}</h2><small class="mono">${g.files.length} × ${fmt(g.size)}</small></div>
+        <table class="tbl">${g.files.map((f,fi)=>`<tr><td><input type="checkbox" data-g="${gi}" data-f="${fi}" ${fi?"checked":""}></td><td><span class="p" style="color:var(--ink-2)">${esc(f.path)}</span></td>
+        <td class="r">${fi?"":'<span class="tag ok">keep</span>'}</td><td class="r p mono hide-sm" style="color:var(--ink-3)">${ago(f.mtime)}</td><td class="r"><button class="ib" title="Show in folder" data-r="${esc(f.path)}">${ic("folder")}</button></td></tr>`).join("")}</table></section>`).join("")+
+      `<div class="rail"><span class="sum" id="sum"></span><button class="btn hot" id="del">${ic("trash")} Move to Trash</button></div>`;
+    wireReveal($("#out"));
+    const upd=()=>{ const b=[...$("#out").querySelectorAll("input:checked")]; $("#sum").innerHTML=`<b>${fmt(b.reduce((a,x)=>a+res[x.dataset.g].size,0))}</b> in ${b.length} copies selected`; };
+    $("#out").querySelectorAll("input").forEach(x=>x.onchange=upd); upd();
+    $("#del").onclick=()=>{ const boxes=[...$("#out").querySelectorAll("input:checked")], per={};
+      boxes.forEach(b=>per[b.dataset.g]=(per[b.dataset.g]||0)+1);
+      if(Object.entries(per).some(([g,n])=>n>=res[g].files.length)) return toast("Leave at least one copy in every set.");
+      toTrash(boxes.map(b=>res[b.dataset.g].files[b.dataset.f].path),$("#out")); };
+  };
+}
+
+/* ------------------------------------------------------------ 05 space lens */
+function treemap(items,x,y,w,h,out){
+  if(!items.length) return;
+  if(items.length===1){ out.push({...items[0],x,y,w,h}); return; }
+  const total=items.reduce((a,b)=>a+b.v,0); let acc=0,i=0;
+  while(i<items.length-1 && acc+items[i].v<=total/2){ acc+=items[i].v; i++; }
+  if(i===0){ acc=items[0].v; i=1; }
+  const f=acc/total, A=items.slice(0,i), B=items.slice(i);
+  if(w*1.6>=h){ treemap(A,x,y,w*f,h,out); treemap(B,x+w*f,y,w*(1-f),h,out); }
+  else { treemap(A,x,y,w,h*f,out); treemap(B,x,y+h*f,w,h*(1-f),out); }
+}
+async function space(m, path){
+  m.innerHTML=`${header("space","Space lens","Where your storage actually goes. Open a folder to look inside it.")}<div id="crumb"></div><div id="out"></div>`;
+  const res=await runJob("/api/scan/space",{path},$("#out")); if(!res) return;
+  const parts=res.path.split(/[\\/]/).filter(Boolean);
+  $("#crumb").innerHTML=`<section class="row" style="justify-content:space-between"><span class="mono" style="font-size:12.5px;color:var(--ink-2)">${res.parent?`<button class="txt" id="up">↑ up</button> &nbsp;`:""}${esc(res.path)}</span><span class="mono">${fmt(res.total)}</span></section>`;
+  if(res.parent) $("#up").onclick=()=>space(m,res.parent);
+  if(res.error) return $("#out").innerHTML=`<div class="empty"><b>Can’t open this folder.</b><span class="err">${esc(res.error)}</span></div>`;
+  const max=res.children[0]?.size||1;
+  const top=res.children.filter(c=>c.size>0).slice(0,28), rest=res.children.slice(28).reduce((a,c)=>a+c.size,0);
+  const items=top.map((c,i)=>({c,i,v:c.size})); if(rest>0) items.push({c:{name:"Everything else",size:rest},i:99,v:rest});
+  const rects=[]; treemap(items,0,0,100,100,rects);
+  const tm=rects.length?`<div class="tmap">${rects.map(r=>{ const shade=r.i<1?0:r.i<3?1:r.i<6?2:r.i<12?3:r.i<99?4:5, big=r.w>9&&r.h>11;
+    return `<div class="blk ${r.c.dir?"dir":""}" ${r.c.dir?`data-d="${r.i}"`:""} title="${esc(r.c.name)} — ${fmt(r.c.size)}" style="left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%;background:${ACC[shade]};color:${accText(shade)}">${big?`<b>${esc(r.c.name)}</b><small>${fmt(r.c.size)}</small>`:""}</div>`; }).join("")}</div>
+    <p class="mono" style="font-size:11.5px;color:var(--ink-3);margin:0 0 6px">Block size = space used. Click a folder block to open it.</p>`:"";
+  $("#out").innerHTML=tm+`<table class="tbl"><tbody>${res.children.map((c,i)=>`<tr><td><input type="checkbox" data-i="${i}"></td>
+    <td>${c.dir?`<button class="txt" style="border:0;color:var(--ink);font-weight:500;font-size:14px" data-d="${i}">${esc(c.name)}/</button>`:`<span class="t">${esc(c.name)}</span>`}<div class="bar ${i===0?"hot":""}" style="width:${c.size/max*100}%"></div></td>
+    <td class="r p mono hide-sm" style="color:var(--ink-3)">${c.files.toLocaleString()} files</td><td class="r sz hide-sm">${pct(c.size/(res.total||1))}</td><td class="r"><button class="ib" title="Show in folder" data-r="${esc(c.path)}">${ic("folder")}</button></td><td class="r sz">${fmt(c.size)}</td></tr>`).join("")}</tbody></table>
+    ${res.children.length?"":'<div class="empty"><b>Empty folder.</b></div>'}
+    <div class="rail"><span class="sum" id="sum"></span><button class="btn hot" id="del">${ic("trash")} Move to Trash</button></div>`;
+  wireReveal($("#out"));
+  $("#out").querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>space(m,res.children[b.dataset.d].path));
+  const sel=selectable($("#out"),res.children,$("#sum"));
+  $("#del").onclick=()=>toTrash(sel().map(c=>c.path),$("#out"),()=>setTimeout(()=>space(m,res.path),1600));
+}
+
+/* ------------------------------------------------------------ 06 uninstaller */
+async function apps(m){
+  m.innerHTML=`${header("apps","Uninstaller","Remove an app together with the support files it leaves in your Library.",'<input type="text" id="q" placeholder="Filter apps" aria-label="Filter apps">')}<div id="out"></div>`;
+  const res=await runJob("/api/scan/apps",{},$("#out")); if(!res) return;
+  const draw=()=>{ const q=$("#q").value.toLowerCase(), list=res.filter(a=>a.name.toLowerCase().includes(q)), max=Math.max(...res.map(a=>a.size),1);
+    $("#out").innerHTML=list.length?`<table class="tbl"><tbody>${list.map(a=>`<tr><td></td><td style="width:46px"><span class="badge">${ic("apps")}</span></td><td><span class="t">${esc(a.name)}</span><span class="p">${esc([a.version&&"v"+a.version,a.publisher,a.path].filter(Boolean).join("  ·  "))}</span>${a.size?`<div class="bar" style="width:${a.size/max*100}%"></div>`:""}</td>
+      <td class="r"><span class="tag">${a.kind==="mac"?"app":a.kind}</span></td><td class="r sz">${a.size?fmt(a.size):"—"}</td><td class="r"><button class="btn line" data-id="${esc(a.id)}">${ic("trash")} Uninstall</button></td></tr>`).join("")}</tbody></table>`
+      :`<div class="empty"><b>No matching apps.</b></div>`;
+    $("#out").querySelectorAll("[data-id]").forEach(b=>b.onclick=()=>uninstall(res.find(a=>a.id===b.dataset.id),b));
+  };
+  $("#q").oninput=draw; draw();
+  async function uninstall(a,btn){
+    let left=[]; if(a.kind==="mac") left=await api("/api/apps/leftovers",{id:a.id});
+    const lsum=left.reduce((s,l)=>s+l.size,0);
+    const html=`<h3>Uninstall ${esc(a.name)}?</h3>`+(a.kind==="mac"
+      ?`<p>The app${left.length?` and ${left.length} support file${left.length>1?"s":""} (${fmt(lsum)})`:""} will go to the Trash.</p>${left.length?`<table class="tbl" style="margin-bottom:8px">${left.map((l,i)=>`<tr><td><input type="checkbox" checked data-l="${i}"></td><td><span class="p" style="color:var(--ink-2)">${esc(l.name)}</span></td><td class="r sz">${fmt(l.size)}</td></tr>`).join("")}</table>`:""}`
+      :a.kind==="win"?`<p>The app’s own uninstaller will open. Finish the steps there.</p>`
+      :`<p>OpenSweep will run <code>${esc(a.command)}</code></p>`);
+    if(!await ask(html,"Uninstall",true)) return;
+    const chosen=[...$("#dlgBody").querySelectorAll("input:checked")].map(x=>left[x.dataset.l].path);
+    btn.disabled=true;
+    try{ const r=await api("/api/apps/uninstall",{id:a.id,leftovers:chosen});
+      if(r.ok){ toast(r.launched?"Uninstaller opened.":`${a.name} moved to Trash${r.freed?" — "+fmt(r.freed):""}`); if(!r.launched){res.splice(res.indexOf(a),1);draw();} }
+      else { toast(r.error||"Couldn’t uninstall.",6000); btn.disabled=false; }
+    }catch(e){ toast(e.message,6000); btn.disabled=false; }
+  }
+}
+
+/* ------------------------------------------------------------ 07 login items */
+async function startup(m){
+  m.innerHTML=`${header("startup","Login items","Programs that start by themselves. Turning one off is reversible; nothing gets deleted.")}<div id="out"><div class="prog"><div class="track ind"><i></i></div></div></div>`;
+  const draw=async()=>{ const list=await api("/api/startup"), onN=list.filter(s=>s.enabled).length;
+    $("#out").innerHTML=list.length?`<section class="row" style="justify-content:space-between"><span class="mono" style="font-size:12.5px;color:var(--ink-2)">${onN} on · ${list.length-onN} off</span></section>
+      <table class="tbl"><tbody>${list.map((s,i)=>`<tr style="${s.enabled?"":"opacity:.55"}"><td></td><td style="width:42px"><span class="badge sm ${s.enabled?"":"mute"}">${ic("startup")}</span></td><td><span class="t">${esc(s.name)}</span><span class="p">${esc(s.command||"—")}</span></td>
+      <td class="r"><span class="tag">${esc(s.scope)}</span></td>
+      <td class="r">${s.editable?`<div class="seg"><button data-i="${i}" data-on="1" class="${s.enabled?"on":""}">On</button><button data-i="${i}" data-on="0" class="${s.enabled?"":"on"}">Off</button></div>`:'<span class="p mono" style="color:var(--ink-3)">needs admin</span>'}</td></tr>`).join("")}</tbody></table>`
+      :`<div class="empty"><b>Nothing starts at login.</b></div>`;
+    $("#out").querySelectorAll("[data-i]").forEach(b=>b.onclick=async()=>{ const s=list[b.dataset.i], want=b.dataset.on==="1"; if(want===s.enabled) return;
+      try{ await api("/api/startup/toggle",{id:s.id,enable:want}); toast(`${s.name} turned ${want?"on":"off"}`); draw(); }catch(e){ toast(e.message,6000); } });
+  };
+  draw().catch(e=>$("#out").innerHTML=`<div class="empty"><b>Couldn’t read login items.</b><span class="err">${esc(e.message)}</span></div>`);
+}
+
+/* ------------------------------------------------------------ 08 network */
+const STOPS=[0,5,10,25,50,100,250,500,1000];
+const sfrac=v=>{ if(!(v>0)) return 0; if(v>=1000) return 1; for(let i=1;i<STOPS.length;i++) if(v<=STOPS[i]) return (i-1+(v-STOPS[i-1])/(STOPS[i]-STOPS[i-1]))/(STOPS.length-1); return 1; };
+const ARC=Math.PI*160;
+function speedo(){
+  let t="";
+  STOPS.forEach((s,i)=>{ const f=i/(STOPS.length-1), a=Math.PI-f*Math.PI, c=Math.cos(a), n=Math.sin(a);
+    t+=`<line x1="${200+c*150}" y1="${200-n*150}" x2="${200+c*170}" y2="${200-n*170}" stroke="var(--paper)" stroke-width="2.5"/>`+
+       `<text x="${200+c*126}" y="${200-n*126+4}" text-anchor="middle" font-size="11" style="font-family:var(--mono)" fill="var(--ink-3)">${s}</text>`; });
+  return `<svg viewBox="0 0 400 212" aria-hidden="true"><path d="M40 200A160 160 0 0 1 360 200" fill="none" stroke="var(--paper-2)" stroke-width="20"/>
+    <path id="sarc" d="M40 200A160 160 0 0 1 360 200" fill="none" stroke="var(--accent)" stroke-width="20" stroke-dasharray="0 ${ARC}" style="transition:stroke-dasharray .35s"/>${t}
+    <g class="needle" id="needle" style="transform:rotate(-90deg)"><path d="M196 200 L200 64 L204 200 Z" fill="var(--ink)"/></g><circle cx="200" cy="200" r="11" fill="var(--ink)"/><circle cx="200" cy="200" r="4" fill="var(--paper)"/></svg>`;
+}
+function setSpeed(v){ const f=sfrac(v); $("#sarc")?.setAttribute("stroke-dasharray",`${(ARC*f).toFixed(1)} ${ARC}`); const n=$("#needle"); if(n) n.style.transform=`rotate(${-90+180*f}deg)`; const e=$("#sval"); if(e) e.textContent=v?(v<10?v.toFixed(1):Math.round(v)):"0"; }
+const bars4=n=>`<span class="bars4">${[6,10,15,20].map((h,i)=>`<i class="${i<n?"on":""}" style="height:${h}px"></i>`).join("")}</span>`;
+async function net(m){
+  m.innerHTML=`${header("net","Network","Real measurements of your connection, and the changes that actually make it faster.")}
+    <div class="figs" id="conn"><div class="fig"><span class="badge">${ic("net")}</span><div class="k">Wi-Fi</div><div class="v">…</div></div><div class="fig"></div><div class="fig"></div></div>
+    <section><div class="sec-h"><div><h2>Speed test</h2><small>About 15 seconds against speed.cloudflare.com</small></div></div>
+      <div class="speedo">${speedo()}<div class="val" id="sval">0</div><div class="unit" id="sphase">Mbps · press go</div><button class="go-btn" id="st">GO</button></div>
+      <div id="sprog"></div><div id="sout"></div></section>
+    <section><div class="sec-h"><div><h2>DNS response time</h2><small>The server that turns names into addresses. A faster one makes every page start sooner.</small></div>
+      <div class="row"><button class="btn line" id="fl">${ic("refresh")} Flush cache</button><button class="btn hot" id="dn">${ic("bolt")} Compare servers</button></div></div><div id="dout"></div></section>
+    <p class="note">No app can make the radio in your Wi-Fi faster, and ones that claim to are guessing. What helps: a stronger signal, the 5 GHz band, a quick DNS server, and fewer devices downloading at once.</p>`;
+  api("/api/net/info",{}).then(c=>{ const w=c.wifi, s=w.signal;
+    const q=s==null?null:s>-55?["excellent",4]:s>-67?["good",3]:s>-75?["fair",2]:["weak",1];
+    $("#conn").innerHTML=`
+      <div class="fig"><span class="badge">${ic("net")}</span><div class="k">Wi-Fi</div><div class="v" style="font-family:var(--sans);font-size:18px;letter-spacing:-.01em">${esc(w.ssid||"Not on Wi-Fi")}</div><div class="s">${q?`${bars4(q[1])}<span style="color:${s>-67?"var(--ok)":"var(--danger)"}">${q[0]}</span> · ${s} dBm`:"—"}</div></div>
+      <div class="fig"><span class="badge">${ic("bolt")}</span><div class="k">Link rate</div><div class="v">${w.rate?w.rate+" <span style='font-size:14px;color:var(--ink-2)'>Mbps</span>":"—"}</div><div class="s">${esc([w.band,w.channel&&"channel "+w.channel].filter(Boolean).join(" · ")||"—")}</div></div>
+      <div class="fig"><span class="badge">${ic("chip")}</span><div class="k">This device</div><div class="v" style="font-size:20px">${esc(c.local_ip||"offline")}</div><div class="s">${esc(c.hostname)}</div></div>`;
+    if(c.tips.length) $("#conn").insertAdjacentHTML("afterend",c.tips.map(t=>`<p class="note">${esc(t)}</p>`).join(""));
+  }).catch(e=>$("#conn").innerHTML=`<p class="err">${esc(e.message)}</p>`);
+  $("#st").onclick=async()=>{ $("#st").disabled=true; $("#sout").innerHTML=""; setSpeed(0); $("#sphase").textContent="Mbps · connecting";
+    const r=await runJob("/api/net/speed",{},$("#sprog"),{onMsg:msg=>{ const x=msg.match(/^(Download|Upload)\s+([\d.]+)/);
+      if(x){ setSpeed(+x[2]); $("#sphase").textContent="Mbps · "+x[1].toLowerCase(); } else $("#sphase").textContent=msg.toLowerCase(); }});
+    $("#st").disabled=false; $("#st").textContent="AGAIN"; if(!r){ setSpeed(0); $("#sphase").textContent="Mbps · press go"; return; }
+    setSpeed(r.download); $("#sphase").textContent="Mbps · download";
+    $("#sout").innerHTML=`<div class="figs" style="margin-top:18px;border-top:1px solid var(--rule)">
+      <div class="fig"><span class="badge">${ic("down")}</span><div class="k">Download</div><div class="big" style="font-size:44px">${r.download}<small>Mbps</small></div></div>
+      <div class="fig"><span class="badge">${ic("up")}</span><div class="k">Upload</div><div class="big" style="font-size:44px">${r.upload}<small>Mbps</small></div></div>
+      <div class="fig"><span class="badge">${ic("bolt")}</span><div class="k">Latency</div><div class="big" style="font-size:44px">${r.ping??"—"}<small>ms</small></div><div class="s" style="margin-top:6px">jitter ${r.jitter??"—"} ms</div></div></div>
+      <p class="note">${esc(r.verdict)}.</p>`; };
+  $("#dn").onclick=async()=>{ const r=await runJob("/api/net/dns",{},$("#dout")); if(!r) return;
+    const ok=r.results.filter(x=>x.ms!=null), best=ok[0], cur=r.results.find(x=>x.current&&x.ms!=null), max=Math.max(...ok.map(x=>x.ms),1);
+    $("#dout").innerHTML=`<table class="tbl"><tbody>${r.results.map(x=>`<tr><td></td><td style="width:42px"><span class="badge sm ${x===best?"":"mute"}">${ic(x.current?"home":"browser_cache")}</span></td><td><span class="t">${esc(x.name.replace(/ \(.*\)$/,""))}</span><span class="p">${esc(x.ip)}</span><div class="bar ${x===best?"hot":""}" style="width:${(x.ms||0)/max*100}%;${x===best?"background:var(--accent)":""}"></div></td>
+      <td class="r">${x===best?'<span class="tag hot">fastest</span>':x.current?'<span class="tag">yours</span>':""}</td><td class="r sz">${x.ms!=null?x.ms+" ms":"no reply"}</td></tr>`).join("")}</tbody></table>
+      ${best&&cur&&best.ip!==cur.ip&&cur.ms-best.ms>5?`<p class="note">Switching to <b>${esc(best.name)}</b> (<span class="mono">${esc(best.ip)}</span>) would save about <b>${Math.round(cur.ms-best.ms)} ms</b> on every new site. Set it in your network settings, or on the router so phones and TVs benefit too.</p>`:`<p class="note">Your current DNS is already one of the quickest here.</p>`}`; };
+  $("#fl").onclick=async()=>{ $("#fl").disabled=true; try{ const r=await api("/api/net/flush",{}); toast(r.message||(r.ok?"Done":"Failed")); }catch(e){toast(e.message)} $("#fl").disabled=false; };
+}
+
+/* ------------------------------------------------------------ boot */
+refreshGauge();
+let start="home"; try{ start=localStorage.getItem("os.page")||"home" }catch{}
+go(VIEWS[start]?start:"home");
+setInterval(()=>api("/api/ping").catch(()=>{}),10000);
+document.addEventListener("keydown",e=>{ if(e.target.matches("input,select,textarea")||e.metaKey||e.ctrlKey||e.altKey) return;
+  const k=parseInt(e.key,10); if(k>=1&&k<=8){ const ps=PAGES.filter(p=>p.length>1); go(ps[k-1][0]); } });
+</script>
+</body>
+</html>

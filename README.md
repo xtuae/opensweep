@@ -1,0 +1,76 @@
+# OpenSweep
+
+**A free, open-source system cleaner for macOS, Windows and Linux.**
+No ads. No tracking. No upsells. No bundled software. No account. Ever.
+
+OpenSweep is written in plain Python using only the standard library — there are
+no third-party dependencies to audit, and the whole program is a few files you can
+read in an afternoon.
+
+## Features
+
+| Module | What it does |
+|---|---|
+| **Smart Scan** | One click: disk, memory and system overview, plus all junk that is safe to remove |
+| **System Junk** | App caches, browser caches (never history/passwords/cookies), logs, crash reports, temp files, developer caches (Xcode, npm, Gradle, Yarn), Windows Update leftovers, Trash / Recycle Bin |
+| **Large & Old Files** | Finds big files in your home folder, filter by type (video, installer, archive…) |
+| **Duplicates** | Byte-for-byte duplicate finder (size → partial hash → full BLAKE2 hash), keeps the oldest copy, never lets you delete every copy |
+| **Space Lens** | Folder-by-folder size explorer with drill-down |
+| **Uninstaller** | macOS: removes the app **and** its leftovers in `~/Library`. Windows: launches the vendor's own uninstaller. Linux: Flatpak and Snap apps |
+| **Startup Items** | See and disable programs that launch at login (reversible — nothing is deleted) |
+| **Network & Wi-Fi** | Real speed test, latency/jitter, Wi-Fi signal & band with tips, DNS server benchmark, DNS cache flush |
+
+## Safety design
+
+* **Scan first, nothing is removed until you review and click Clean.**
+* Junk cleaning only removes *direct children* of known cache/log/temp folders. Every
+  path is re-checked on the server at delete time, so even a tampered request can't
+  delete anything else.
+* Apple system caches (`com.apple.*`) are never touched.
+* Personal files (large files, duplicates, folders, uninstalled apps) go to the
+  **Trash / Recycle Bin**, never permanently deleted, and only from inside your home
+  folder. Your Desktop, Documents, Downloads and similar top-level folders themselves are protected.
+* Symlinks are never followed.
+* The interface runs on `127.0.0.1` only, protected by a random per-launch token and
+  a Host-header check (blocks DNS-rebinding). It's not reachable from your network.
+* The network is only used when you press a button on the Network page.
+
+## Run it
+
+Requires Python 3.9+ (preinstalled on most Linux and macOS systems; on Windows get it from python.org).
+
+```bash
+python3 run.py
+```
+
+Your browser opens the interface. Close the tab and OpenSweep exits by itself.
+Optional native window: `pip install pywebview` and OpenSweep uses it automatically.
+
+Options: `--port 8765`, `--no-browser`, `--keep-alive`.
+
+> **macOS:** to clean the Trash and some protected caches, give OpenSweep (or your Terminal) *Full Disk Access* in System Settings › Privacy & Security.
+
+## Build a standalone app
+
+```bash
+pip install pyinstaller
+pyinstaller --noconfirm --windowed --name OpenSweep --add-data "opensweep/ui:ui" run.py
+```
+
+On Windows use `--add-data "opensweep/ui;ui"`. The output goes to `dist/`.
+The included GitHub Actions workflow (`.github/workflows/build.yml`) builds macOS, Windows
+and Linux binaries automatically on every tagged release, so anyone can check that
+the published binaries were built from this exact source code.
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+All tests run in a throw-away fake home folder, so nothing on your machine is touched.
+See [QA_PLAN.md](QA_PLAN.md) for the full test plan and [ROADMAP.md](ROADMAP.md) for upcoming features.
+
+## License
+
+MIT — free for everyone, forever. See [LICENSE](LICENSE).

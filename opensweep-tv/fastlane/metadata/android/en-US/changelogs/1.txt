@@ -1,0 +1,1 @@
+First release: storage overview, cache shortcuts, unused apps, large files, speed test and DNS benchmark.

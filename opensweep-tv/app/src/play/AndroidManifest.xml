@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Google Play build: Play only allows MANAGE_EXTERNAL_STORAGE for a short list of app types,
+     so this flavor drops it. The large-file scanner then uses MediaStore (media files) only. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:node="remove" />
+    <application android:requestLegacyExternalStorage="false" tools:replace="android:requestLegacyExternalStorage" />
+</manifest>

@@ -1,0 +1,10 @@
+<p>OpenSweep is a free, open-source cleaner for Android TV and Google TV. No ads, no tracking, no bundled software and no fake "boosters".</p>
+<ul>
+<li><b>Storage:</b> see which apps use the most space (app, data and cache sizes).</li>
+<li><b>Clear caches:</b> clears its own cache and takes you straight to the system screens that clear other apps' caches. Android 11+ does not let any third-party app clear other apps' caches, and OpenSweep doesn't pretend otherwise.</li>
+<li><b>Unused apps:</b> apps sorted by when you last opened them; uninstall through the system dialog.</li>
+<li><b>Large files:</b> find big files on internal storage and USB drives, and delete them after confirming.</li>
+<li><b>Network:</b> download/upload speed, latency and jitter (Cloudflare speed test), Wi-Fi band and signal, and a DNS benchmark of Cloudflare, Google, Quad9, OpenDNS and AdGuard with plain-language tips.</li>
+</ul>
+<p>The app only connects to the internet when you press "Run speed test" or "Run DNS benchmark". It has no RAM booster: Android manages memory itself, and killing apps only makes them restart.</p>
+<p>Built with a D-pad remote in mind. Also works on phones and tablets.</p>

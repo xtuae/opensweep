@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="os_bg">#FF0B1712</color>
+    <color name="os_accent">#FF10A56C</color>
+    <style name="Theme.OpenSweep" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/os_bg</item>
+        <item name="android:colorAccent">@color/os_accent</item>
+        <item name="android:statusBarColor">@color/os_bg</item>
+        <item name="android:navigationBarColor">@color/os_bg</item>
+    </style>
+</resources>
