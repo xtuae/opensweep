@@ -47,7 +47,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install pyinstaller==6.11.1
-      - run: pyinstaller --noconfirm --windowed --name OpenSweep --add-data "opensweep/ui${{ matrix.sep }}ui" run.py
+      - run: pyinstaller --noconfirm --windowed --name OpenSweep --osx-bundle-identifier com.xtremetechnologies.opensweep --add-data "opensweep/ui${{ matrix.sep }}ui" run.py
       - name: Checksums (so users can verify downloads)
         shell: bash
         run: |
@@ -83,4 +83,11 @@ jobs:
           rm out/*.sha256
           notes=".github/release-notes/${GITHUB_REF_NAME}.md"
           [ -f "$notes" ] || notes=/dev/null
-          gh release create "$GITHUB_REF_NAME" out/* --title "OpenSweep ${GITHUB_REF_NAME}" --notes-file "$notes"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            # Release already exists (e.g. published with the macOS build first): add or replace files.
+            gh release download "$GITHUB_REF_NAME" -p SHA256SUMS.txt -O old-sums.txt 2>/dev/null || true
+            cat old-sums.txt out/SHA256SUMS.txt 2>/dev/null | sort -u -k2,2 > merged.txt && mv merged.txt out/SHA256SUMS.txt
+            gh release upload "$GITHUB_REF_NAME" out/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" out/* --title "OpenSweep ${GITHUB_REF_NAME}" --notes-file "$notes"
+          fi

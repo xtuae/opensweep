@@ -33,6 +33,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 APP_NAME = "OpenSweep"
+PUBLISHER = "Xtreme Technologies"
 VERSION = "1.0.0"
 
 if sys.platform == "darwin":

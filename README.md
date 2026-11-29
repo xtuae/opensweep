@@ -1,6 +1,6 @@
 # OpenSweep
 
-**A free, open-source system cleaner for macOS, Windows and Linux.**
+**A free, open-source system cleaner for macOS, Windows and Linux, by Xtreme Technologies.**
 No ads. No tracking. No upsells. No bundled software. No account. Ever.
 
 OpenSweep is written in plain Python using only the standard library — there are
@@ -73,4 +73,4 @@ See [QA_PLAN.md](QA_PLAN.md) for the full test plan and [ROADMAP.md](ROADMAP.md)
 
 ## License
 
-MIT — free for everyone, forever. See [LICENSE](LICENSE).
+MIT — free for everyone, forever. © 2026 Xtreme Technologies. See [LICENSE](LICENSE).
