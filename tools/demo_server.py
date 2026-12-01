@@ -88,6 +88,10 @@ RESULTS = {
 SYSTEM = {"os": "mac", "os_pretty": "macOS 26.1", "hostname": "MacBook-Pro", "cpu_count": 10, "arch": "arm64",
           "disk": {"total": 494 * GB, "used": 371 * GB, "free": 123 * GB}, "memory": {"total": 16 * GB, "used": 9.4 * GB},
           "load": 2.1, "home": H, "version": "1.1.0"}
+LOCATIONS = [{"id": "home", "name": "Home folder", "path": H, "kind": "home", "total": 494 * GB, "free": 123 * GB},
+             {"id": "/system/volumes/data", "name": "Macintosh HD", "path": "/System/Volumes/Data", "kind": "system", "total": 494 * GB, "free": 123 * GB},
+             {"id": "/volumes/archive", "name": "Archive SSD", "path": "/Volumes/Archive SSD", "kind": "drive", "total": 2000 * GB, "free": 1310 * GB},
+             {"id": "/volumes/camera", "name": "CAMERA", "path": "/Volumes/CAMERA", "kind": "drive", "total": 256 * GB, "free": 9 * GB}]
 NETINFO = {"local_ip": "192.168.1.24", "hostname": "MacBook-Pro",
            "wifi": {"ssid": "Home Wi-Fi", "signal": -52, "noise": -94, "rate": 1200, "band": "5GHz", "channel": 44, "interface": "en0"}, "tips": []}
 
@@ -106,6 +110,8 @@ class Demo(server.Handler):
         if p.startswith("/api/") and self._authed():
             if p == "/api/system":
                 return self._json(SYSTEM)
+            if p == "/api/locations":
+                return self._json(LOCATIONS)
             if p == "/api/startup":
                 return self._json(STARTUP)
             if p == "/api/ping":

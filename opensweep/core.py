@@ -162,13 +162,23 @@ def _unique(dest_dir: Path, name: str) -> Path:
         i += 1
 
 
-def _trash_mac(path: str) -> None:
+def _same_device(a: str, b) -> bool:
     try:
-        trash = HOME / ".Trash"
-        shutil.move(path, str(_unique(trash, os.path.basename(path))))
-        return
-    except (PermissionError, OSError):
-        pass
+        return os.lstat(a).st_dev == os.lstat(str(b)).st_dev
+    except OSError:
+        return False
+
+
+def _trash_mac(path: str) -> None:
+    # Only rename into ~/.Trash on the same disk. For other drives Finder uses that
+    # drive's own Trash, so nothing is ever copied onto the (maybe full) system disk.
+    if _same_device(path, HOME):
+        try:
+            trash = HOME / ".Trash"
+            os.rename(path, str(_unique(trash, os.path.basename(path))))
+            return
+        except (PermissionError, OSError):
+            pass
     # Fallback: ask Finder (supports "Put Back"; may prompt once for permission).
     escaped = path.replace("\\", "\\\\").replace('"', '\\"')
     r = subprocess.run(
@@ -183,8 +193,20 @@ def _linux_trash_dir() -> Path:
     return env_path("XDG_DATA_HOME", HOME / ".local" / "share") / "Trash"
 
 
+def _mount_point(path: str) -> str:
+    p = os.path.abspath(path)
+    dev = os.lstat(p).st_dev
+    while True:
+        parent = os.path.dirname(p)
+        if parent == p or os.lstat(parent).st_dev != dev:
+            return p
+        p = parent
+
+
 def _trash_linux(path: str) -> None:
     base = _linux_trash_dir()
+    if not _same_device(path, HOME):  # freedesktop spec: $topdir/.Trash-$uid on other drives
+        base = Path(_mount_point(path)) / f".Trash-{os.getuid()}"
     files, info = base / "files", base / "info"
     files.mkdir(parents=True, exist_ok=True)
     info.mkdir(parents=True, exist_ok=True)
@@ -196,7 +218,7 @@ def _trash_linux(path: str) -> None:
         )
     )
     try:
-        shutil.move(path, str(dest))
+        os.rename(path, str(dest))  # same drive by construction: never a copy
     except Exception:
         info_file.unlink(missing_ok=True)
         raise
@@ -495,9 +517,25 @@ def clean_junk(selection: dict[str, list[str]], progress=None) -> dict:
 # File finders (large files, duplicates, space lens)
 # --------------------------------------------------------------------------- #
 
+SYSTEM_DIR_NAMES = {"$RECYCLE.BIN", "System Volume Information", "Backups.backupdb", ".Trashes", ".Spotlight-V100",
+                    ".fseventsd", ".DocumentRevisions-V100", ".TemporaryItems", "lost+found"}
+
+
 def _skip_dirs() -> set[str]:
     # App data / system folders: users shouldn't hand-delete files in here.
-    return {norm(HOME / ".Trash"), norm(_linux_trash_dir()), norm(HOME / "Library"), norm(HOME / "AppData")}
+    s = {norm(HOME / ".Trash"), norm(_linux_trash_dir()), norm(HOME / "Library"), norm(HOME / "AppData")}
+    if OS == "mac":
+        s |= {norm(d) for d in ["/System", "/Library", "/private", "/usr", "/bin", "/sbin", "/opt", "/cores", "/dev", "/Volumes"]}
+        # the same folders as seen through the data volume (/System/Volumes/Data/Users/...)
+        s |= {norm("/System/Volumes/Data" + d) for d in list(s) if d.startswith("/")}
+    elif OS == "windows":
+        sd = os.environ.get("SystemDrive", "C:") + "\\"
+        for d in ["Windows", "Program Files", "Program Files (x86)", "ProgramData", "Recovery", "PerfLogs"]:
+            s.add(norm(sd + d))
+    else:
+        for d in ["/proc", "/sys", "/dev", "/run", "/boot", "/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc", "/var", "/snap", "/tmp"]:
+            s.add(norm(d))
+    return s
 
 
 def walk_files(root: str, cancel=None, skip_hidden=True):
@@ -517,7 +555,8 @@ def walk_files(root: str, cancel=None, skip_hidden=True):
                         continue
                     try:
                         if e.is_dir(follow_symlinks=False):
-                            if norm(e.path) not in skip and not e.name.endswith((".app", ".photoslibrary")):
+                            if norm(e.path) not in skip and e.name not in SYSTEM_DIR_NAMES \
+                                    and not e.name.endswith((".app", ".photoslibrary")):
                                 stack.append(e.path)
                         elif e.is_file(follow_symlinks=False):
                             yield e.path, e.stat(follow_symlinks=False)
@@ -556,7 +595,7 @@ def find_large_files(root: str | None = None, min_mb: float = 100, limit: int = 
         if progress and count % 500 == 0:
             progress(None, f"Checked {count:,} files…")
         if st.st_size >= min_bytes:
-            out.append({"path": path, "name": os.path.basename(path), "size": st.st_size,
+            out.append({"path": canon(path), "name": os.path.basename(path), "size": st.st_size,
                         "mtime": st.st_mtime, "atime": st.st_atime, "kind": kind_of(path)})
     out.sort(key=lambda x: -x["size"])
     return out[:limit]
@@ -628,7 +667,7 @@ def find_duplicates(root: str | None = None, min_kb: float = 512, progress=None,
                     size = os.path.getsize(dup[0][0])
                     groups.append({
                         "hash": hv, "size": size, "wasted": size * (len(dup) - 1),
-                        "files": [{"path": p, "name": os.path.basename(p), "mtime": m} for p, m in dup],
+                        "files": [{"path": canon(p), "name": os.path.basename(p), "mtime": m} for p, m in dup],
                     })
     groups.sort(key=lambda g: -g["wasted"])
     return groups
@@ -656,21 +695,72 @@ def space_lens(path: str | None = None, progress=None, cancel=None) -> dict:
             "total": sum(c["size"] for c in children)}
 
 
+def locations() -> list[dict]:
+    """Places the finders can scan: the home folder, the system disk and other drives."""
+    from . import monitor  # local import: monitor imports core
+    out = [{"id": "home", "name": "Home folder", "path": str(HOME), "kind": "home"}]
+    try:
+        h = shutil.disk_usage(str(HOME))
+        out[0].update(total=h.total, free=h.free)
+    except OSError:
+        pass
+    try:
+        for d in monitor.drives(True):
+            name = d["name"]
+            if d["system"]:
+                name = "Macintosh HD" if OS == "mac" else name if OS == "windows" else "System disk"
+            out.append({"id": norm(d["path"]), "name": name, "path": d["path"], "total": d["total"], "free": d["free"],
+                        "kind": "system" if d["system"] else "drive"})
+    except Exception:
+        pass
+    return out
+
+
+def canon(path: str) -> str:
+    """On macOS the user data volume is also reachable as /System/Volumes/Data/...; use the short path."""
+    p = os.path.abspath(path)
+    if OS == "mac" and p.startswith("/System/Volumes/Data/"):
+        short = p[len("/System/Volumes/Data"):]
+        if os.path.lexists(short):
+            return short
+    return p
+
+
+def _external_roots() -> list[str]:
+    return [l["path"] for l in locations() if l["kind"] == "drive"]
+
+
 def _protected_personal() -> set[str]:
     names = ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Movies", "Videos",
              "Library", "AppData", "Applications", "Public", "OneDrive", "iCloud Drive"]
     return {norm(HOME)} | {norm(HOME / n) for n in names}
 
 
+def _may_trash(p: str, protected: set[str], drives: list[str]) -> bool:
+    """Inside the home folder (not its top-level personal folders), or inside another
+    drive (not the drive itself, and nothing inside its system/backup folders)."""
+    if any(part in SYSTEM_DIR_NAMES for part in Path(p).parts):
+        return False
+    if is_within(p, HOME):
+        return norm(p) not in protected
+    for root in drives:
+        if is_within(p, root) and norm(p) != norm(root):
+            return True
+    return False
+
+
 def trash_items(paths: list[str], progress=None) -> dict:
-    """Move personal files/folders to the Trash. Only allowed inside the home folder."""
+    """Move personal files/folders to the Trash: inside the home folder, or on another drive
+    (that drive's own Trash, so nothing is copied to the system disk)."""
     freed = moved = 0
     errors = []
     protected = _protected_personal()
+    drives = _external_roots()
     for i, p in enumerate(paths):
         if progress:
             progress(i / max(1, len(paths)), f"Moving {os.path.basename(p)} to Trash")
-        if not is_within(p, HOME) or norm(p) in protected:
+        p = canon(p)
+        if not _may_trash(p, protected, drives):
             errors.append(f"Refused (protected location): {p}")
             continue
         if not os.path.lexists(p):

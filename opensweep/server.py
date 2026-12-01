@@ -142,6 +142,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, core.system_info())
             if path == "/api/startup":
                 return self._send(200, core.list_startup())
+            if path == "/api/locations":
+                return self._send(200, core.locations())
             if path == "/api/monitor":
                 return self._send(200, monitor.status())
             if path.startswith("/api/job/"):
