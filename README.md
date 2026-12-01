@@ -34,7 +34,9 @@ read in an afternoon.
 * Symlinks are never followed.
 * The interface runs on `127.0.0.1` only, protected by a random per-launch token and
   a Host-header check (blocks DNS-rebinding). It's not reachable from your network.
-* The network is only used when you press a button on the Network page.
+* The network is only used when you press a button on the Network page, and once a day to ask
+  GitHub for the latest release (automatic updates; turn it off on the Auto care page).
+  Updates are checked against the release's published SHA-256 checksum before they're installed.
 
 ## Run it
 

@@ -35,7 +35,7 @@ jobs:
             sep: ":"
             artifact: OpenSweep-linux
             icon: assets/icon-256.png
-            webview: "pywebview[qt]"
+            webview: '"pywebview[qt]"' 
           - os: windows-latest
             sep: ";"
             artifact: OpenSweep-windows
@@ -45,7 +45,7 @@ jobs:
             sep: ":"
             artifact: OpenSweep-macos
             icon: assets/icon.icns
-            webview: pywebview
+            webview: pywebview pyobjc-framework-UserNotifications
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -53,7 +53,7 @@ jobs:
         with:
           python-version: "3.13"
       # pywebview gives OpenSweep its own app window (WebKit on macOS, WebView2 on Windows, Qt on Linux)
-      - run: pip install pyinstaller==6.11.1 pillow "${{ matrix.webview }}"
+      - run: pip install pyinstaller==6.11.1 pillow ${{ matrix.webview }}
       - run: pyinstaller --noconfirm --windowed --name OpenSweep --osx-bundle-identifier com.xtremetechnologies.opensweep --icon "${{ matrix.icon }}" --add-data "opensweep/ui${{ matrix.sep }}ui" run.py
       - if: runner.os == 'macOS'
         run: |

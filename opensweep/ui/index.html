@@ -314,6 +314,11 @@ aside{background:color-mix(in srgb,var(--paper-2) 55%,var(--paper))}
 .loc .track i{background:var(--accent);border-radius:9px}
 .loc .track.hi i{background:var(--danger)}
 .loc.on .badge{background:var(--accent);color:var(--accent-ink)}
+.upd{margin:0 12px 14px;padding:12px 14px;border-radius:12px;background:var(--sheet);border:1px solid var(--rule);display:grid;gap:8px}
+.upd.ready{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.upd b{font-size:13px}
+.upd small{font:11px var(--mono);color:var(--ink-3)}
+.upd .btn{justify-content:center;padding:7px 12px;font-size:13px}
 .stage-opt{display:flex;align-items:center;gap:10px;justify-content:center;margin:0 0 6px;font:12.5px var(--mono);color:var(--ink-2)}
 @media (prefers-reduced-motion:reduce){.orb *,.scan::before{animation:none!important}}
 
@@ -348,9 +353,10 @@ aside{background:color-mix(in srgb,var(--paper-2) 55%,var(--paper))}
   <div class="mark"><svg class="logo" viewBox="0 0 1024 1024" aria-hidden="true"><rect x="100" y="100" width="824" height="824" rx="186" fill="#3347f5"/><g transform="translate(0 44)" fill="none" stroke="#fff" stroke-linecap="round"><path d="M331 693A256 256 0 1 1 693 693" stroke-opacity=".3" stroke-width="64"/><path d="M331 693A256 256 0 0 1 512 256" stroke-width="64"/><path d="M512 512L638 386" stroke-width="52"/></g><circle cx="512" cy="556" r="52" fill="#fff"/></svg><b>OpenSweep</b><span id="ver">1.0</span></div>
   <div class="idx" id="idx"></div>
   <div class="fill"></div>
+  <div id="upd"></div>
   <div class="gauge" id="gauge"></div>
   <div class="theme" id="theme"><button data-t="auto">Auto</button><button data-t="light">Light</button><button data-t="dark">Dark</button></div>
-  <div class="colophon">By Xtreme Technologies<br>Free software, MIT licence.<br>Runs locally. Sends nothing.</div>
+  <div class="colophon">By Xtreme Technologies<br>Free software, MIT licence.<br>Runs locally. Only GitHub is asked about updates.</div>
 </aside>
 <main id="main"></main>
 <div class="toast" id="toast" role="status"></div>
@@ -503,6 +509,21 @@ async function mountLocs(el){
       return `<button class="loc ${on?"on":""}" role="radio" aria-checked="${on}" data-id="${esc(l.id)}"><span class="badge sm">${ic(LOC_IC[l.kind]||"disk")}</span><b>${esc(l.name)}</b><small>${l.total?`${short(l.free)} free · ${short(l.total)}`:"your files"}</small>${l.total&&l.kind!=="home"?`<div class="track ${u>.9?"hi":""}"><i style="width:${u*100}%"></i></div>`:""}</button>`; }).join("")}</div>`;
     el.querySelectorAll(".loc").forEach(b=>b.onclick=()=>{ LOC_ID=b.dataset.id; try{localStorage.setItem("os.loc",LOC_ID)}catch{}; draw(); }); };
   draw();
+}
+
+/* updates */
+let UPD=null;
+async function refreshUpdate(){
+  try{ UPD=await api("/api/update"); }catch{ return; }
+  const el=$("#upd");
+  if(UPD.status==="ready"&&UPD.can_install){
+    el.innerHTML=`<div class="upd ready"><b>Version ${esc(UPD.ready.replace(/^v/,""))} is ready</b><small>Installs next time you open OpenSweep</small><button class="btn hot" id="updNow">${ic("refresh")} Restart now</button></div>`;
+    $("#updNow").onclick=async()=>{ $("#updNow").disabled=true; try{ await api("/api/update/install",{}); toast("Updating… OpenSweep will reopen in a moment."); }catch(e){ toast(e.message); $("#updNow").disabled=false; } };
+  } else if(UPD.status==="downloading"){
+    el.innerHTML=`<div class="upd"><b>Downloading ${esc((UPD.latest||"").replace(/^v/,""))}…</b><small>It’ll be ready shortly</small></div>`;
+  } else if(UPD.status==="available"){
+    el.innerHTML=`<div class="upd"><b>Version ${esc(UPD.latest.replace(/^v/,""))} is out</b><small>${UPD.can_install?"Turn on automatic updates in Auto care":"Running from source: update with git pull"}</small></div>`;
+  } else el.innerHTML="";
 }
 
 /* theme */
@@ -817,6 +838,8 @@ async function care(m){
       <label class="opt"><div><b>Notify me when space runs low</b><span>Checks every <input class="num-in" type="number" data-k="check_minutes" min="5" max="1440" value="${s.check_minutes}"> minutes.</span></div><input type="checkbox" class="tg" data-k="monitor_enabled" ${s.monitor_enabled?"checked":""}></label>
       <label class="opt sub"><div><b>Keep watching when OpenSweep is closed</b><span>A tiny background process with no window, started at login. It only reads free space; it never deletes anything unless you turn on cleaning below.</span></div><input type="checkbox" class="tg" data-k="start_at_login" ${s.start_at_login?"checked":""} ${s.monitor_enabled?"":"disabled"}></label>
       <label class="opt sub"><div><b>Watch every drive</b><span>Also alert for other internal and external disks, not just the system disk. Other drives are never cleaned automatically.</span></div><input type="checkbox" class="tg" data-k="watch_all_drives" ${s.watch_all_drives?"checked":""} ${s.monitor_enabled?"":"disabled"}></label></section>
+    <section><div class="sec-h"><h2>Updates</h2><button class="btn line" id="updChk">${ic("refresh")} Check now</button></div>
+      <label class="opt"><div><b>Update OpenSweep automatically</b><span>Once a day OpenSweep asks GitHub for the latest release. New versions are downloaded, checked against their published checksum, and installed the next time you open the app. Nothing about you is sent.</span><div class="s mono" id="updLine" style="margin-top:6px;font-size:11.5px;color:var(--ink-3)"></div></div><input type="checkbox" class="tg" data-k="auto_update" ${s.auto_update?"checked":""}></label></section>
     <section><div class="sec-h"><h2>Notifications</h2><button class="btn line" id="test">${ic("care")} Send a test</button></div>
       <div class="opt"><div><b>Disk running low</b><span>Notify when free space drops below either limit. At most every 6 hours.</span></div>
         <div class="row"><span class="inl"><input class="num-in" type="number" data-k="low_disk_percent" min="1" max="50" value="${s.low_disk_percent}"> %</span><span class="inl">or <input class="num-in" type="number" data-k="low_disk_gb" min="1" max="500" value="${s.low_disk_gb}"> GB</span></div></div>
@@ -839,7 +862,11 @@ async function care(m){
       } else { s[k]=Number(el.value); mark(); }
     });
     $("#save").onclick=async()=>{ try{ const saved=await api("/api/monitor/settings",{settings:s}); Object.assign(s,saved); st=await api("/api/monitor"); draw(); toast("Settings saved"); }catch(e){ toast(e.message,6000); } };
-    $("#test").onclick=async()=>{ try{ const r=await api("/api/monitor/test",{}); toast(r.ok?"Test notification sent. Check the corner of your screen.":"Notifications aren’t available on this system."); }catch(e){ toast(e.message); } };
+    const updLine=u=>{ if(!u) return; const t={current:"You have the latest version",ready:`Version ${u.ready} is ready; it installs when you reopen OpenSweep`,downloading:`Downloading ${u.latest}…`,available:`Version ${u.latest} is available`,error:`Couldn’t check: ${u.error}`,checking:"Checking…",idle:"Not checked yet"}[u.status]||"";
+      $("#updLine").textContent=`Installed: ${u.current} · ${t}`; };
+    updLine(UPD);
+    $("#updChk").onclick=async()=>{ $("#updChk").disabled=true; try{ let u=await api("/api/update/check",{}); for(let i=0;i<40&&["checking","downloading"].includes(u.status);i++){ updLine(u); await new Promise(r=>setTimeout(r,1500)); u=await api("/api/update"); } UPD=u; updLine(u); refreshUpdate(); }catch(e){ toast(e.message); } $("#updChk").disabled=false; };
+    $("#test").onclick=async()=>{ try{ const r=await api("/api/monitor/test",{}); toast(r.ok?"Test notification sent. Check the corner of your screen.":OSN==="mac"?"Notifications are off for OpenSweep. Turn them on in System Settings › Notifications › OpenSweep.":"Notifications aren’t available on this system.",7000); }catch(e){ toast(e.message); } };
     $("#chk").onclick=async()=>{ $("#chk").disabled=true; try{ const r=await api("/api/monitor/check",{}); st=await api("/api/monitor"); Object.assign(s,st.settings); draw();
       toast(r.actions.length?`Done: ${r.actions.join(", ")} alert sent`:`All good: ${fmt(r.free)} free${r.trash!=null?", Trash "+fmt(r.trash):""}`); }catch(e){ toast(e.message); $("#chk").disabled=false; } };
   };
@@ -847,7 +874,7 @@ async function care(m){
 }
 
 /* ------------------------------------------------------------ boot */
-refreshGauge();
+refreshGauge(); refreshUpdate(); setInterval(refreshUpdate,5*60*1000);
 let start="home"; try{ start=localStorage.getItem("os.page")||"home" }catch{}
 // Deep links: #net opens a page, #net!run also starts its main action.
 const [hPage,hAct]=location.hash.slice(1).split("!");

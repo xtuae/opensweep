@@ -36,6 +36,7 @@ DEFAULTS = {
     "auto_empty_trash": False,    # when still nearly full, also empty the Trash (permanent)
     "critical_percent": 5,        # "nearly full" threshold
     "check_minutes": 30,
+    "auto_update": True,          # download and install new versions from GitHub Releases
 }
 LIMITS = {
     "low_disk_percent": (1, 50), "low_disk_gb": (1, 500), "trash_limit_gb": (1, 500),
@@ -257,9 +258,102 @@ def level(d: dict, s: dict) -> str:
 # Notifications
 # --------------------------------------------------------------------------- #
 
+_mac_delegate = None
+last_error = None
+
+
+def _mac_native_notify(title: str, body: str) -> bool | None:
+    """Post a notification as OpenSweep itself (its name and icon, opens OpenSweep when
+    clicked). Returns None when that isn't possible here, e.g. when running from source."""
+    if not getattr(sys, "frozen", False):
+        return None
+    try:
+        import objc  # noqa: F401
+        import UserNotifications as UN
+        from Foundation import NSObject
+    except ImportError:
+        return None
+    global _mac_delegate
+    try:
+        center = UN.UNUserNotificationCenter.currentNotificationCenter()
+    except Exception:
+        return None
+    if _mac_delegate is None:
+        class _Delegate(NSObject):
+            # Show banners even while OpenSweep is the active app.
+            def userNotificationCenter_willPresentNotification_withCompletionHandler_(self, c, n, handler):
+                handler(getattr(UN, "UNNotificationPresentationOptionBanner", 1 << 4)
+                        | getattr(UN, "UNNotificationPresentationOptionList", 1 << 3)
+                        | UN.UNNotificationPresentationOptionSound)
+        _mac_delegate = _Delegate.alloc().init()
+        center.setDelegate_(_mac_delegate)
+
+    res = {}
+
+    def wait(key, seconds):
+        end = time.time() + seconds
+        while key not in res and time.time() < end:
+            time.sleep(0.05)
+
+    center.requestAuthorizationWithOptions_completionHandler_(
+        UN.UNAuthorizationOptionAlert | UN.UNAuthorizationOptionSound,
+        lambda granted, err: res.update(auth=bool(granted), err=err))
+    wait("auth", 60)  # the first time, macOS asks the user to allow notifications
+    if not res.get("auth"):
+        global last_error
+        e = res.get("err")
+        last_error = str(e.localizedDescription()) if e is not None else "Notifications are turned off for OpenSweep"
+        # Builds without an Apple Developer ID can't use the modern API; the older one
+        # still posts as OpenSweep (its name and icon), with no permission prompt.
+        return _mac_legacy_notify(title, body)
+    content = UN.UNMutableNotificationContent.alloc().init()
+    content.setTitle_(title)
+    content.setBody_(body)
+    content.setSound_(UN.UNNotificationSound.defaultSound())
+    req = UN.UNNotificationRequest.requestWithIdentifier_content_trigger_(f"opensweep-{time.time()}", content, None)
+    center.addNotificationRequest_withCompletionHandler_(req, lambda err: res.__setitem__("sent", err is None))
+    wait("sent", 10)
+    return bool(res.get("sent"))
+
+
+def _mac_legacy_notify(title: str, body: str) -> bool:
+    try:
+        from Foundation import NSUserNotification, NSUserNotificationCenter
+        center = NSUserNotificationCenter.defaultUserNotificationCenter()
+        if center is None:
+            return False
+        n = NSUserNotification.alloc().init()
+        n.setTitle_(title)
+        n.setInformativeText_(body)
+        n.setSoundName_("NSUserNotificationDefaultSoundName")
+        center.deliverNotification_(n)
+        return True
+    except Exception as e:
+        global last_error
+        last_error = str(e)
+        return False
+
+
+def request_notification_permission() -> None:
+    """Ask once, from the app window, so the macOS prompt names OpenSweep and shows up
+    while the user is looking (not later from the background)."""
+    if core.OS != "mac" or not getattr(sys, "frozen", False):
+        return
+    try:
+        import UserNotifications as UN
+        UN.UNUserNotificationCenter.currentNotificationCenter().requestAuthorizationWithOptions_completionHandler_(
+            UN.UNAuthorizationOptionAlert | UN.UNAuthorizationOptionSound, lambda g, e: None)
+    except Exception:
+        pass
+
+
 def notify(title: str, body: str) -> bool:
     try:
         if core.OS == "mac":
+            native = _mac_native_notify(title, body)
+            if native is not None:  # the packaged app: never fall back to a script's icon
+                return native
+            # Running from source: there's no app bundle to send as, so use AppleScript.
             esc = lambda x: x.replace("\\", "\\\\").replace('"', '\\"')
             subprocess.run(["osascript", "-e", f'display notification "{esc(body)}" with title "{esc(title)}"'],
                            capture_output=True, timeout=15)
@@ -481,6 +575,8 @@ def app_loop(stop: threading.Event | None = None) -> None:
     the app and the background monitor is running; if background watching is off but
     monitoring is on, does the checks itself while the app is open."""
     stop = stop or threading.Event()
+    if load_settings()["monitor_enabled"]:
+        request_notification_permission()
     try:
         s = load_settings()
         if login_item_installed() != wants_background(s) or wants_background(s):

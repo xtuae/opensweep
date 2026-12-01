@@ -20,7 +20,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import core, monitor, network
+from . import core, monitor, network, updater
 
 TOKEN = secrets.token_urlsafe(24)
 UI_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "ui"
@@ -142,6 +142,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, core.system_info())
             if path == "/api/startup":
                 return self._send(200, core.list_startup())
+            if path == "/api/update":
+                return self._send(200, updater.status())
             if path == "/api/locations":
                 return self._send(200, core.locations())
             if path == "/api/monitor":
@@ -182,6 +184,17 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/trash":
                 return self._send(200, {"job": start_job("trash", _with_progress(core.trash_items),
                                                          list(b.get("paths", [])))})
+            if path == "/api/update/check":
+                threading.Thread(target=updater.check, kwargs={"force": True}, daemon=True).start()
+                time.sleep(0.2)
+                return self._send(200, updater.status())
+            if path == "/api/update/install":
+                info = updater.ready()
+                if not info or not updater.install_target():
+                    return self._send(409, {"error": "No update is ready to install"})
+                updater.install_and_relaunch(info)
+                threading.Thread(target=_quit, daemon=True).start()
+                return self._send(200, {"ok": True})
             if path == "/api/job/cancel":
                 job = _jobs.get(b.get("id", ""))
                 if job:
@@ -222,7 +235,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, monitor.check_once())
             if path == "/api/monitor/test":
                 ok = monitor.notify("OpenSweep notifications work", "You'll see alerts like this when space runs low.")
-                return self._send(200, {"ok": ok})
+                return self._send(200, {"ok": ok, "error": None if ok else monitor.last_error})
             if path == "/api/startup/toggle":
                 core.set_startup(b["id"], bool(b["enable"]))
                 return self._send(200, {"ok": True})
@@ -250,6 +263,23 @@ def _watchdog(server, idle_seconds: int):
             return
 
 
+_server = None
+_window = None
+
+
+def _quit() -> None:
+    """Close the app (used after an update has been put in place)."""
+    time.sleep(0.5)
+    if _window is not None:
+        try:
+            _window.destroy()
+            return
+        except Exception:
+            pass
+    if _server is not None:
+        _server.shutdown()
+
+
 def _start_watchdog(server) -> None:
     """Browser mode only: quit once the tab has been closed for a while."""
     global _last_ping
@@ -267,7 +297,8 @@ def _run_window(server, url: str) -> bool:
     t = threading.Thread(target=server.serve_forever, daemon=True)
     t.start()
     try:
-        webview.create_window(core.APP_NAME, url, width=1180, height=780, min_size=(900, 600),
+        global _window
+        _window = webview.create_window(core.APP_NAME, url, width=1180, height=780, min_size=(900, 600),
                               background_color="#f4f1ea", text_select=True)
         webview.start(private_mode=False)  # blocks until the window is closed
     except Exception as e:  # e.g. no WebView2 runtime on an old Windows install
@@ -301,7 +332,18 @@ def main(argv=None):
     # while the app is open, if the user turned background watching off).
     threading.Thread(target=monitor.app_loop, daemon=True).start()
 
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    # A downloaded update is installed at launch, before anything opens.
+    if updater.frozen() and (info := updater.ready()):
+        try:
+            if updater.install_and_relaunch(info):
+                return
+        except Exception as e:
+            print(f"Update couldn't be installed: {e}")
+            updater.clear()
+    threading.Thread(target=updater.loop, daemon=True).start()
+
+    global _server
+    server = _server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     url = f"http://127.0.0.1:{server.server_address[1]}/"
     print(f"{core.APP_NAME} {core.VERSION} running at {url}  (press Ctrl+C to quit)")
 
