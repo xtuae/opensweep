@@ -192,6 +192,46 @@ footer{padding:56px 0 64px}
 .ghband h3{font-size:28px;line-height:1.15;margin-bottom:8px}
 .ghband p{margin:0;color:var(--ink-2);font-size:15.5px}
 .ghband .row{display:flex;gap:10px;flex-wrap:wrap}
+
+/* first launch on a Mac */
+.firstrun{margin-top:40px;border:1px solid var(--rule);border-radius:16px;background:var(--sheet);padding:30px 30px 26px}
+.fr-head{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;align-items:start;margin-bottom:26px}
+.fr-head .badge{grid-row:span 2;width:46px;height:46px;border-radius:12px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center}
+.fr-head .badge .ico{width:22px;height:22px}
+.fr-head h3{font-size:28px;line-height:1.1}
+.fr-head p{margin:0;color:var(--ink-2);max-width:66ch}
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:18px;counter-reset:s}
+.steps li{display:flex;flex-direction:column;gap:10px}
+.steps b{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px}
+.steps b span{flex:none;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--paper);display:grid;place-items:center;font:600 12.5px var(--mono)}
+.steps p{margin:0;color:var(--ink-2);font-size:14px}
+.mock{height:190px;border-radius:12px;background:var(--paper-2);border:1px solid var(--rule);position:relative;overflow:hidden;display:grid;place-items:center;font-family:var(--sans)}
+.win{width:78%;background:var(--sheet);border:1px solid var(--rule-2);border-radius:12px;box-shadow:0 18px 34px -18px #0005;padding:12px 12px 10px;font-size:11px;color:var(--ink)}
+.win .ttl{font-weight:700;font-size:11.5px;text-align:center;margin:4px 0 6px}
+.win .ln{height:5px;border-radius:3px;background:var(--rule);margin:4px auto}
+.win .bt{margin-top:6px;border-radius:7px;padding:5px 0;text-align:center;font-weight:600;font-size:10.5px;background:var(--paper-2);color:var(--ink-2)}
+.win .bt.go{background:var(--accent);color:var(--accent-ink);box-shadow:0 0 0 3px var(--accent-soft)}
+.win .shield{width:30px;height:30px;margin:0 auto;border-radius:50%;background:var(--paper-2);border:1px solid var(--rule-2);position:relative}
+.win .shield::after{content:"!";position:absolute;right:-6px;bottom:-4px;width:15px;height:13px;background:#f5b400;color:#1a1a1a;font:800 9px/14px var(--sans);text-align:center;clip-path:polygon(50% 0,100% 100%,0 100%)}
+.prefs{width:88%;height:150px;display:grid;grid-template-columns:34% 1fr;background:var(--sheet);border:1px solid var(--rule-2);border-radius:12px;box-shadow:0 18px 34px -18px #0005;overflow:hidden;font-size:10px}
+.prefs .side{background:var(--paper-2);padding:10px 6px;display:grid;gap:5px;align-content:start}
+.prefs .side i{display:block;height:9px;border-radius:3px;background:var(--rule)}
+.prefs .side em{font-style:normal;font-weight:600;font-size:9px;padding:3px 5px;border-radius:5px;background:var(--accent);color:var(--accent-ink);white-space:nowrap;overflow:hidden}
+.prefs .main{padding:12px;display:flex;flex-direction:column;justify-content:flex-end;gap:7px}
+.prefs .main small{font:600 9px var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--ink-3)}
+.prefs .row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;border-radius:8px;background:var(--paper-2)}
+.prefs .row span{font-size:9.5px;line-height:1.3;color:var(--ink-2)}
+.prefs .row .bt{flex:none;font-weight:600;font-size:9.5px;padding:4px 8px;border-radius:6px;background:var(--accent);color:var(--accent-ink);box-shadow:0 0 0 3px var(--accent-soft)}
+.pw{display:flex;gap:4px;justify-content:center;margin:6px 0 2px}
+.pw i{width:6px;height:6px;border-radius:50%;background:var(--ink-2)}
+.fr-alt{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:24px;padding-top:18px;border-top:1px dashed var(--rule-2);font-size:14px;color:var(--ink-2)}
+.fr-alt code{font:13px var(--mono);background:var(--paper-2);border:1px solid var(--rule);border-radius:8px;padding:7px 10px;color:var(--ink);overflow-x:auto;max-width:100%}
+.fr-alt button{font:600 12.5px var(--sans);border:1px solid var(--rule-2);background:var(--sheet);color:var(--ink);border-radius:8px;padding:7px 12px;cursor:pointer}
+.fr-alt button:hover{border-color:var(--accent);color:var(--accent)}
+.firstrun-link{display:inline-flex;align-items:center;gap:8px;margin-top:16px;font-size:14px;color:var(--ink-2);text-decoration:none;border-bottom:1px solid var(--rule-2);padding-bottom:2px}
+.firstrun-link:hover{color:var(--accent);border-color:var(--accent)}
+.firstrun-link b{font:600 11px var(--mono);color:var(--accent);background:var(--accent-soft);border-radius:4px;padding:1px 6px}
+@media (max-width:980px){.steps{grid-template-columns:1fr}.mock{height:180px}.firstrun{padding:22px 18px}}
 @media (max-width:640px){.bar .star{display:none}.ghband{grid-template-columns:1fr;padding:22px}}
 
 @media (max-width:980px){
@@ -236,10 +276,11 @@ footer{padding:56px 0 64px}
       <p class="lede">OpenSweep finds the caches, logs, leftovers and forgotten downloads eating your disk, shows you every item, and only removes what you approve.</p>
       <div class="cta">
         <a class="btn hot lg" id="primary" href="https://github.com/xtuae/opensweep/releases/latest/download/OpenSweep-macos.zip">
-          <svg class="ico" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span id="primary-label">Download for macOS</span><small id="primary-size">8.8 MB</small></a>
+          <svg class="ico" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span id="primary-label">Download for macOS</span><small id="primary-size">12 MB</small></a>
         <a class="btn line lg" href="#download">Other systems</a>
         <a class="star lg" href="https://github.com/xtuae/opensweep" aria-label="Star OpenSweep on GitHub"><svg class="ico gh-mark" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" stroke="none" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span class="lbl">Star</span><span class="cnt" data-stars><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg><b>—</b></span></a>
       </div>
+      <a class="firstrun-link" id="firstrun-link" href="#mac-first-run"><b>Mac</b> First time opening it? Three clicks, once →</a>
       <div class="meta"><span>MIT licence</span><span>No account</span><span>Works offline</span></div>
     </div>
     <div class="zeros" aria-label="What OpenSweep does not include">
@@ -356,7 +397,7 @@ footer{padding:56px 0 64px}
     <p>Every download is built from the public source code, with a checksum so you can confirm it hasn’t been changed.</p></div></div>
   <table class="dl">
     <tr data-os="mac"><td><div class="os"><span class="badge"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M2 20h20"/></svg></span><div><b>macOS</b><small>Apple Silicon · macOS 12+</small></div></div></td>
-      <td class="file">OpenSweep-macos.zip · 8.8 MB</td><td><span class="tag ok">available</span></td>
+      <td class="file">OpenSweep-macos.zip · 12 MB</td><td><span class="tag ok">available</span></td>
       <td><a class="btn hot" href="https://github.com/xtuae/opensweep/releases/latest/download/OpenSweep-macos.zip">Download</a></td></tr>
     <tr data-os="win"><td><div class="os"><span class="badge"><svg class="ico" viewBox="0 0 24 24"><path d="M3 5.5l8-1.2v7.2H3zM13 4l8-1.2v8.7h-8zM3 13h8v7.2l-8-1.2zM13 13h8v8.7l-8-1.2z"/></svg></span><div><b>Windows</b><small>Windows 10 and 11 · 64-bit</small></div></div></td>
       <td class="file">OpenSweep-windows.zip</td><td><span class="tag soon">coming soon</span></td>
@@ -365,12 +406,27 @@ footer{padding:56px 0 64px}
       <td class="file">OpenSweep-linux.tar.gz</td><td><span class="tag soon">coming soon</span></td>
       <td><a class="btn line" href="#source">Run from source</a></td></tr>
   </table>
+  <div class="firstrun" id="mac-first-run">
+    <div class="fr-head"><span class="badge"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M2 20h20"/></svg></span>
+      <h3>Opening OpenSweep on a Mac the first time</h3>
+      <p>OpenSweep isn’t notarized by Apple yet, so macOS stops the first launch with <em>“OpenSweep” Not Opened</em>. It takes three clicks, once. Updates after that install without asking.</p></div>
+    <ol class="steps">
+      <li><div class="mock" aria-hidden="true"><div class="win"><div class="shield"></div><div class="ttl">“OpenSweep” Not Opened</div><div class="ln" style="width:92%"></div><div class="ln" style="width:70%"></div><div class="bt">Move to Trash</div><div class="bt go">Done</div></div></div>
+        <b><span>1</span>Click Done</b><p>Not Move to Trash. The app is fine; macOS just hasn’t seen it before.</p></li>
+      <li><div class="mock" aria-hidden="true"><div class="prefs"><div class="side"><i></i><i style="width:80%"></i><i style="width:90%"></i><em>Privacy &amp; Security</em><i style="width:70%"></i><i style="width:85%"></i></div>
+          <div class="main"><small>Security</small><div class="row"><span>“OpenSweep” was blocked to protect your Mac.</span><span class="bt">Open Anyway</span></div></div></div></div>
+        <b><span>2</span>Settings › Privacy &amp; Security</b><p>Open System Settings, choose Privacy &amp; Security, scroll down to Security and click <strong>Open Anyway</strong>.</p></li>
+      <li><div class="mock" aria-hidden="true"><div class="win"><div class="ttl">Open “OpenSweep”?</div><div class="ln" style="width:86%"></div><div class="pw"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="bt go">Open Anyway</div><div class="bt">Cancel</div></div></div>
+        <b><span>3</span>Confirm</b><p>Click <strong>Open Anyway</strong> again and enter your Mac password or use Touch ID. OpenSweep opens, and macOS remembers it.</p></li>
+    </ol>
+    <div class="fr-alt"><span>Prefer Terminal? After moving the app to Applications:</span><code id="xattr">xattr -dr com.apple.quarantine /Applications/OpenSweep.app</code><button type="button" id="copy-xattr">Copy</button></div>
+  </div>
   <div class="cols">
-    <div class="code"><h3>First launch on a Mac</h3><p>OpenSweep isn’t notarized by Apple yet, so the first time macOS says <em>“OpenSweep” Not Opened</em>. Click <b>Done</b>, open <b>System Settings › Privacy &amp; Security</b>, scroll to <em>“OpenSweep” was blocked</em> and click <b>Open Anyway</b>. You only do this once; updates install without asking.</p>
-      <pre><span class="c"># or, in Terminal, after moving it to Applications</span>
-xattr -dr com.apple.quarantine /Applications/OpenSweep.app
-<span class="c"># optional: verify your download</span>
-shasum -a 256 -c SHA256SUMS.txt</pre></div>
+    <div class="code"><h3>Check your download</h3><p>Every release lists a SHA-256 checksum for each file. In the folder where you saved both files:</p>
+      <pre><span class="c"># macOS and Linux</span>
+shasum -a 256 -c SHA256SUMS.txt
+<span class="c"># Windows PowerShell</span>
+Get-FileHash OpenSweep-windows.zip</pre></div>
     <div class="code" id="source"><h3>Run from source, on any system</h3><p>Needs Python 3.9 or newer. Nothing else to install.</p>
       <pre>git clone https://github.com/xtuae/opensweep
 cd opensweep
@@ -405,12 +461,17 @@ python3 run.py</pre></div>
 (function(){
   const ua = navigator.userAgent, os = /Windows/i.test(ua) ? "win" : /Mac/i.test(ua) && !/iPhone|iPad/i.test(ua) ? "mac" : /Linux|X11/i.test(ua) && !/Android/i.test(ua) ? "linux" : null;
   if (os) document.querySelector(`tr[data-os="${os}"]`)?.classList.add("me");
+  if (os && os !== "mac") document.getElementById("firstrun-link").style.display = "none";
   if (os === "win" || os === "linux") {
     const a = document.getElementById("primary");
     a.href = "#source"; document.getElementById("primary-label").textContent = "Run on " + (os === "win" ? "Windows" : "Linux");
     document.getElementById("primary-size").textContent = "from source";
   }
 })();
+// Copy the Terminal command.
+document.getElementById("copy-xattr")?.addEventListener("click", e => {
+  navigator.clipboard?.writeText(document.getElementById("xattr").textContent).then(() => { e.target.textContent = "Copied"; setTimeout(() => e.target.textContent = "Copy", 1600); }).catch(() => {});
+});
 // Live star count from GitHub's public API (no tracking, no third-party script).
 fetch("https://api.github.com/repos/xtuae/opensweep").then(r => r.ok ? r.json() : null).then(d => {
   if (!d || typeof d.stargazers_count !== "number") return;
