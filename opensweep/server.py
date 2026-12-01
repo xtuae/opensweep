@@ -248,6 +248,36 @@ def _watchdog(server, idle_seconds: int):
             return
 
 
+def _start_watchdog(server) -> None:
+    """Browser mode only: quit once the tab has been closed for a while."""
+    global _last_ping
+    _last_ping = time.time() + 60  # give the browser a minute to open
+    threading.Thread(target=_watchdog, args=(server, 45), daemon=True).start()
+
+
+def _run_window(server, url: str) -> bool:
+    """Show the interface in its own app window (pywebview: WebKit on macOS, WebView2 on
+    Windows, GTK/Qt on Linux). Returns False if no native web view is available."""
+    try:
+        import webview  # type: ignore
+    except ImportError:
+        return False
+    t = threading.Thread(target=server.serve_forever, daemon=True)
+    t.start()
+    try:
+        webview.create_window(core.APP_NAME, url, width=1180, height=780, min_size=(900, 600),
+                              background_color="#f4f1ea", text_select=True)
+        webview.start(private_mode=False)  # blocks until the window is closed
+    except Exception as e:  # e.g. no WebView2 runtime on an old Windows install
+        print(f"Couldn't open the app window ({e}); using your browser instead.")
+        _start_watchdog(server)
+        webbrowser.open(url)
+        t.join()
+    server.shutdown()
+    server.server_close()
+    return True
+
+
 def main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(prog="opensweep", description="Free, open-source system cleaner.")
@@ -273,28 +303,16 @@ def main(argv=None):
     url = f"http://127.0.0.1:{server.server_address[1]}/"
     print(f"{core.APP_NAME} {core.VERSION} running at {url}  (press Ctrl+C to quit)")
 
-    if not args.keep_alive:
-        global _last_ping
-        _last_ping = time.time() + 60  # give the browser a minute to open
-        threading.Thread(target=_watchdog, args=(server, 45), daemon=True).start()
-
-    window_opened = False
     if not args.no_browser:
-        try:  # Optional native window if pywebview is installed
-            import webview  # type: ignore
-            threading.Thread(target=server.serve_forever, daemon=True).start()
-            webview.create_window(core.APP_NAME, url, width=1180, height=780, min_size=(900, 600))
-            webview.start()
-            window_opened = True
-            server.shutdown()
-            return
-        except ImportError:
-            webbrowser.open(url)
-    if not window_opened:
-        try:
-            server.serve_forever()
-        except KeyboardInterrupt:
-            pass
+        if _run_window(server, url):
+            return  # the app window was closed
+        webbrowser.open(url)
+    if not args.keep_alive:
+        _start_watchdog(server)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
     server.server_close()
 
 

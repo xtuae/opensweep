@@ -44,8 +44,9 @@ Requires Python 3.9+ (preinstalled on most Linux and macOS systems; on Windows g
 python3 run.py
 ```
 
-Your browser opens the interface. Close the tab and OpenSweep exits by itself.
-Optional native window: `pip install pywebview` and OpenSweep uses it automatically.
+The downloadable apps open in their own window. When running from source, install
+`pip install pywebview` for the same app window; without it the interface opens in your
+browser instead, and OpenSweep exits by itself when you close the tab.
 
 Options: `--port 8765`, `--no-browser`, `--keep-alive`, `--monitor` (background low-space checks, no window; this is what "Keep watching when OpenSweep is closed" runs).
 

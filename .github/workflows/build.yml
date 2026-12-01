@@ -34,20 +34,35 @@ jobs:
           - os: ubuntu-latest
             sep: ":"
             artifact: OpenSweep-linux
+            icon: assets/icon-256.png
+            webview: "pywebview[qt]"
           - os: windows-latest
             sep: ";"
             artifact: OpenSweep-windows
+            icon: assets/icon.ico
+            webview: pywebview
           - os: macos-latest
             sep: ":"
             artifact: OpenSweep-macos
+            icon: assets/icon.icns
+            webview: pywebview
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: pip install pyinstaller==6.11.1
-      - run: pyinstaller --noconfirm --windowed --name OpenSweep --osx-bundle-identifier com.xtremetechnologies.opensweep --add-data "opensweep/ui${{ matrix.sep }}ui" run.py
+      # pywebview gives OpenSweep its own app window (WebKit on macOS, WebView2 on Windows, Qt on Linux)
+      - run: pip install pyinstaller==6.11.1 pillow "${{ matrix.webview }}"
+      - run: pyinstaller --noconfirm --windowed --name OpenSweep --osx-bundle-identifier com.xtremetechnologies.opensweep --icon "${{ matrix.icon }}" --add-data "opensweep/ui${{ matrix.sep }}ui" run.py
+      - if: runner.os == 'macOS'
+        run: |
+          P=dist/OpenSweep.app/Contents/Info.plist
+          V="${GITHUB_REF_NAME#v}"
+          plutil -replace CFBundleShortVersionString -string "$V" "$P"
+          plutil -replace CFBundleVersion -string "$V" "$P"
+          plutil -replace NSHumanReadableCopyright -string "© 2026 Xtreme Technologies" "$P"
+          codesign --force --deep -s - dist/OpenSweep.app
       - name: Checksums (so users can verify downloads)
         shell: bash
         run: |
