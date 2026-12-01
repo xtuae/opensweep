@@ -200,6 +200,13 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/trash":
                 return self._send(200, {"job": start_job("trash", _with_progress(core.trash_items),
                                                          list(b.get("paths", [])))})
+            if path == "/api/open_url":
+                url = str(b.get("url", ""))
+                # Only the project's own pages; anything else is refused.
+                if not re.fullmatch(r"https://(github\.com/xtuae/opensweep|xtuae\.github\.io/opensweep)(/[\w./#?=-]*)?", url):
+                    return self._send(400, {"error": "Only OpenSweep's own pages can be opened"})
+                webbrowser.open(url)
+                return self._send(200, {"ok": True})
             if path == "/api/nav":
                 page = str(b.get("page", ""))
                 if not re.fullmatch(r"[a-z]*(!run)?", page):

@@ -53,6 +53,17 @@ class TestServer(unittest.TestCase):
         st, _, _ = self.req("POST", "/api/nav", {"page": "junk"}, token=False)
         self.assertEqual(st, 401)
 
+    def test_open_url_only_project_pages(self):
+        from unittest import mock
+        with mock.patch.object(server.webbrowser, "open") as op:
+            st, _, _ = self.req("POST", "/api/open_url", {"url": "https://github.com/xtuae/opensweep/releases"})
+            self.assertEqual(st, 200)
+            for bad in ["https://evil.example.com/", "http://github.com/xtuae/opensweep", "https://github.com/xtuae/opensweep.evil.com",
+                        "file:///etc/passwd", "https://github.com/someone/else"]:
+                st, _, _ = self.req("POST", "/api/open_url", {"url": bad})
+                self.assertEqual(st, 400, bad)
+        op.assert_called_once_with("https://github.com/xtuae/opensweep/releases")
+
     def test_api_requires_token(self):
         for method, path in [("GET", "/api/system"), ("POST", "/api/clean/junk"), ("POST", "/api/trash")]:
             st, _, _ = self.req(method, path, body={} if method == "POST" else None, token=False)

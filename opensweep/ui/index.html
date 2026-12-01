@@ -362,6 +362,23 @@ aside{background:color-mix(in srgb,var(--paper-2) 55%,var(--paper))}
 .hcard ul li{display:flex;justify-content:space-between;gap:10px;padding:2px 0}
 .hcard ul li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hcard .btn{align-self:flex-start;margin-top:auto;padding:7px 12px;font-size:13px}
+.about-hero{display:grid;grid-template-columns:auto 1fr;gap:26px;align-items:center;padding:16px 0 30px;border-bottom:1px solid var(--rule)}
+.about-hero .appicon{width:112px;height:112px;filter:drop-shadow(0 18px 26px color-mix(in srgb,var(--accent) 45%,transparent))}
+.about-hero h1{margin:0 0 6px}
+.about-hero .v{font:500 15px var(--mono);color:var(--ink-2)}
+.about-hero .v b{color:var(--ink);font-weight:600}
+.upd-card{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;padding:18px 20px;border:1px solid var(--rule);border-radius:14px;background:var(--sheet);margin:22px 0 6px}
+.upd-card .dot{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.upd-card.ok .dot{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.upd-card.ready .dot{background:var(--accent);color:var(--accent-ink)}
+.upd-card.err .dot{background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(--danger)}
+.upd-card b{display:block;font-size:15px}
+.upd-card span{color:var(--ink-2);font-size:13px}
+.kv{display:grid;grid-template-columns:180px 1fr;border-top:1px solid var(--rule)}
+.kv div{padding:11px 0;border-bottom:1px solid var(--rule);font-size:14px}
+.kv div:nth-child(odd){color:var(--ink-3);font:12px var(--mono);text-transform:uppercase;letter-spacing:.1em;padding-top:13px}
+.kv .lnk{all:unset;cursor:pointer;color:var(--accent);border-bottom:1px solid color-mix(in srgb,var(--accent) 40%,transparent)}
+.kv .lnk:hover{border-color:var(--accent)}
 .stage-opt{display:flex;align-items:center;gap:10px;justify-content:center;margin:0 0 6px;font:12.5px var(--mono);color:var(--ink-2)}
 @media (prefers-reduced-motion:reduce){.orb *,.scan::before{animation:none!important}}
 
@@ -393,13 +410,13 @@ aside{background:color-mix(in srgb,var(--paper-2) 55%,var(--paper))}
 </head>
 <body>
 <aside>
-  <div class="mark"><svg class="logo" viewBox="0 0 1024 1024" aria-hidden="true"><rect x="100" y="100" width="824" height="824" rx="186" fill="#3347f5"/><g transform="translate(0 44)" fill="none" stroke="#fff" stroke-linecap="round"><path d="M331 693A256 256 0 1 1 693 693" stroke-opacity=".3" stroke-width="64"/><path d="M331 693A256 256 0 0 1 512 256" stroke-width="64"/><path d="M512 512L638 386" stroke-width="52"/></g><circle cx="512" cy="556" r="52" fill="#fff"/></svg><b>OpenSweep</b><span id="ver">1.0</span></div>
+  <div class="mark"><svg class="logo" viewBox="0 0 1024 1024" aria-hidden="true"><rect x="100" y="100" width="824" height="824" rx="186" fill="#3347f5"/><g transform="translate(0 44)" fill="none" stroke="#fff" stroke-linecap="round"><path d="M331 693A256 256 0 1 1 693 693" stroke-opacity=".3" stroke-width="64"/><path d="M331 693A256 256 0 0 1 512 256" stroke-width="64"/><path d="M512 512L638 386" stroke-width="52"/></g><circle cx="512" cy="556" r="52" fill="#fff"/></svg><b>OpenSweep</b><span id="ver" role="button" tabindex="0" title="About OpenSweep" style="cursor:pointer">1.0</span></div>
   <div class="idx" id="idx"></div>
   <div class="fill"></div>
   <div id="upd"></div>
   <div class="gauge" id="gauge"></div>
   <div class="theme" id="theme"><button data-t="auto">Auto</button><button data-t="light">Light</button><button data-t="dark">Dark</button></div>
-  <div class="colophon">By Xtreme Technologies<br>Free software, MIT licence.<br>Runs locally. Only GitHub is asked about updates.</div>
+  <div class="colophon"><button class="txt" id="aboutLink" style="font:inherit">About OpenSweep</button><br>By Xtreme Technologies<br>Free software, MIT licence.<br>Runs locally. Only GitHub is asked about updates.</div>
 </aside>
 <main id="main"></main>
 <div class="toast" id="toast" role="status"></div>
@@ -524,7 +541,7 @@ for (const p of PAGES) {
   n++; $("#idx").insertAdjacentHTML("beforeend",`<button data-p="${p[0]}"><span class="n">${ic(p[0])}</span><span>${p[1]}</span><span class="num">${String(n).padStart(2,"0")}</span></button>`);
 }
 $("#idx").querySelectorAll("button").forEach(b=>b.onclick=()=>go(b.dataset.p));
-const VIEWS = {home,junk,large,dupes,space,apps,startup,net,protect,care};
+const VIEWS = {home,junk,large,dupes,space,apps,startup,net,protect,care,about};
 function go(p){
   if (currentJob) api("/api/job/cancel",{id:currentJob}).catch(()=>{});
   $("#idx").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.p===p));
@@ -983,8 +1000,52 @@ async function protect(m){
   };
 }
 
+/* ------------------------------------------------------------ about */
+const openUrl=u=>api("/api/open_url",{url:u}).catch(e=>toast(e.message));
+async function about(m){
+  if(!SYS) await refreshGauge();
+  const v=SYS?.version||"", logo=document.querySelector(".mark .logo")?.outerHTML.replace('class="logo"','class="appicon"')||"";
+  const REPO="https://github.com/xtuae/opensweep";
+  m.innerHTML=`<div class="about-hero">${logo}<div><p class="kicker">About</p><h1>OpenSweep</h1><div class="v">Version <b>${esc(v)}</b> · ${esc(SYS?.os_pretty||"")}${SYS?.arch?" · "+esc(SYS.arch):""}</div>
+      <p class="lede" style="margin:12px 0 0">A free, open-source system cleaner by Xtreme Technologies. No ads, no tracking, no account.</p></div></div>
+    <div class="upd-card" id="updCard"><span class="dot">${ic("refresh")}</span><div><b id="updT">Checking for updates…</b><span id="updS"></span></div><div class="row" id="updB"></div></div>
+    <section><div class="sec-h"><h2>Details</h2></div><div class="kv">
+      <div>Version</div><div>${esc(v)} · <button class="lnk" data-u="${REPO}/releases/tag/v${esc(v)}">What’s new</button></div>
+      <div>Publisher</div><div>Xtreme Technologies</div>
+      <div>Licence</div><div>MIT, free for everyone · <button class="lnk" data-u="${REPO}/blob/main/LICENSE">Read it</button></div>
+      <div>Website</div><div><button class="lnk" data-u="https://xtuae.github.io/opensweep/">xtuae.github.io/opensweep</button></div>
+      <div>Source code</div><div><button class="lnk" data-u="${REPO}">github.com/xtuae/opensweep</button></div>
+      <div>All releases</div><div><button class="lnk" data-u="${REPO}/releases">Release notes and downloads</button></div>
+      <div>Help</div><div><button class="lnk" data-u="${REPO}/issues">Report a problem or suggest a feature</button></div>
+      <div>Privacy</div><div>Everything runs on this computer. The only connections are the ones you start on the Network page and a daily update check with GitHub.</div>
+    </div></section>`;
+  m.querySelectorAll("[data-u]").forEach(b=>b.onclick=()=>openUrl(b.dataset.u));
+  const card=$("#updCard"), T=$("#updT"), S=$("#updS"), B=$("#updB");
+  const show=u=>{ if(!u) return; let cls="", t="", sub="", btn="";
+    const auto=u.auto!==false;
+    if(u.status==="ready"&&u.can_install){ cls="ready"; t=`Version ${u.ready.replace(/^v/,"")} is ready to install`; sub="It installs the next time you open OpenSweep, or now."; btn=`<button class="btn hot" id="updGo">${ic("refresh")} Restart now</button>`; }
+    else if(u.status==="downloading"){ t=`Downloading ${(u.latest||"").replace(/^v/,"")}…`; sub="It’s checked against its published checksum before it’s installed."; }
+    else if(u.status==="checking"){ t="Checking for updates…"; }
+    else if(u.status==="available"){ t=`Version ${u.latest.replace(/^v/,"")} is available`; sub=u.can_install?"Turn on automatic updates in Auto care, or check again to download it.":"Running from source: update with git pull."; btn=`<button class="btn line" id="updRel">What’s new</button>`; }
+    else if(u.status==="current"){ cls="ok"; t="OpenSweep is up to date"; sub=`You have the latest version (${u.current}).${u.checked?` Checked ${ago(u.checked)==="today"?"today":ago(u.checked)}.`:""}`; }
+    else if(u.status==="error"){ cls="err"; t="Couldn’t check for updates"; sub=u.error||"Check your internet connection and try again."; }
+    else { t="Not checked yet"; sub="OpenSweep checks once a day by itself."; }
+    if(u.status!=="ready"&&u.status!=="downloading"&&u.status!=="checking") btn+=`<button class="btn ${btn?"line":"hot"}" id="updChk2">${ic("refresh")} Check for updates</button>`;
+    card.className="upd-card "+cls; T.textContent=t; S.textContent=sub; B.innerHTML=btn;
+    $("#updGo")&&($("#updGo").onclick=async()=>{ $("#updGo").disabled=true; try{ await api("/api/update/install",{}); toast("Updating… OpenSweep will reopen in a moment."); }catch(e){ toast(e.message); $("#updGo").disabled=false; } });
+    $("#updRel")&&($("#updRel").onclick=()=>openUrl(`${REPO}/releases/latest`));
+    $("#updChk2")&&($("#updChk2").onclick=check);
+  };
+  const check=async()=>{ try{ let u=await api("/api/update/check",{}); show(u);
+      for(let i=0;i<80&&["checking","downloading"].includes(u.status);i++){ await new Promise(r=>setTimeout(r,1500)); if(!$("#updCard")) return; u=await api("/api/update"); show(u); }
+      UPD=u; refreshUpdate(); }catch(e){ show({status:"error",error:e.message}); } };
+  try{ const u=await api("/api/update"); if(u.status==="idle") check(); else show(u); }catch(e){ show({status:"error",error:e.message}); }
+}
+
 /* ------------------------------------------------------------ boot */
-refreshGauge(); refreshUpdate(); setInterval(refreshUpdate,5*60*1000);
+refreshGauge(); refreshUpdate();
+$("#ver").onclick=()=>go("about"); $("#ver").onkeydown=e=>{ if(e.key==="Enter") go("about"); };
+$("#aboutLink").onclick=()=>go("about"); setInterval(refreshUpdate,5*60*1000);
 let start="home"; try{ start=localStorage.getItem("os.page")||"home" }catch{}
 // Deep links: #net opens a page, #net!run also starts its main action.
 const [hPage,hAct]=location.hash.slice(1).split("!");
