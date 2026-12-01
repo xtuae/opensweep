@@ -966,7 +966,7 @@ async function protect(m){
       ${list.length?`<table class="tbl"><tbody>${list.map(row).join("")}</tbody></table>`:`<p class="signer">${empty}</p>`}</section>`;
     $("#out").innerHTML=`<div class="verdict ${good?"good":"look"}"><span class="badge lg">${ic(good?"protect":"crash")}</span><div>
         <h2>${good?"Nothing suspicious found":r.flagged?`${r.flagged} item${r.flagged>1?"s":""} worth a look`:"Some protection is off"}</h2>
-        <p>${all.length} startup items, extensions and settings checked${off.length?` · ${off.length} protection setting${off.length>1?"s":""} need attention`:""}. Flags explain exactly why; they don’t always mean something is harmful.</p></div></div>
+        <p>${all.length} startup items, extensions and settings checked${off.length?` · ${off.length} protection setting${off.length>1?"s need":" needs"} attention`:""}. Flags explain exactly why; they don’t always mean something is harmful.</p></div></div>
       <section><div class="sec-h"><h2>Your system’s protection</h2>${OSN==="windows"?`<div class="row"><button class="btn line" id="dq">${ic("scan")} Defender quick scan</button><button class="btn line" id="df">Full scan</button></div>`:""}</div>
         <div class="pstat">${r.status.map(c=>`<div class="pcard ${c.state}"><span class="dot">${ic(SYM[c.state])}</span><b>${esc(c.name)}</b><span>${esc(c.detail)}</span>${c.advice?`<em>${esc(c.advice)}</em>`:""}</div>`).join("")}</div><div id="dout"></div></section>
       ${group("Starts by itself",r.startup,"Nothing found.")}

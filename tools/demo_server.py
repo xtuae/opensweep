@@ -83,8 +83,41 @@ HEALTH = {"verdict": "attention", "checked": NOW, "summary": {}, "recommendation
     {"id": "unused_apps", "level": "tip", "title": "3 apps not opened in 6 months", "text": "Final Cut Pro, Docker, VLC. Uninstall the ones you don't need.", "page": "apps", "label": "Review apps", "size": 0,
      "items": [{"name": "Final Cut Pro", "size": 0, "last_used": NOW - 86400 * 410}, {"name": "Docker", "size": 0, "last_used": NOW - 86400 * 260}, {"name": "VLC", "size": 0, "last_used": NOW - 86400 * 200}]}]}
 
+def _pi(kind, name, path, prog="", flags=(), **kw):
+    text = {"known": "Matches the name of a known adware family", "odd_location": "Runs from a temporary, shared or hidden folder",
+            "unsigned": "The program isn't signed by its developer", "search_override": "Replaces your search engine, homepage or new-tab page",
+            "not_store": "Wasn't installed from the browser's extension store"}
+    return {"id": f"{kind}:{path}", "kind": kind, "name": name, "path": path, "program": prog, "flags": list(flags),
+            "reasons": [text[f] for f in flags], "removable": kw.pop("removable", False), **kw}
+
+
+PROTECT = {
+    "status": [
+        {"id": "gatekeeper", "name": "Gatekeeper", "state": "on", "detail": "Checks apps before they open", "advice": ""},
+        {"id": "sip", "name": "System Integrity Protection", "state": "on", "detail": "System files can't be changed, even by admin apps", "advice": ""},
+        {"id": "firewall", "name": "Firewall", "state": "off", "detail": "Incoming connections aren't filtered", "advice": "System Settings › Network › Firewall"},
+        {"id": "filevault", "name": "FileVault disk encryption", "state": "on", "detail": "Your disk is encrypted", "advice": ""},
+        {"id": "xprotect", "name": "XProtect malware list", "state": "on", "detail": "Version 5377, updated 6 days ago", "advice": ""},
+        {"id": "secupdates", "name": "Automatic security responses", "state": "on", "detail": "Apple's malware definitions install by themselves", "advice": ""}],
+    "startup": [
+        _pi("launch", "com.searchhelper.agent", f"{H}/Library/LaunchAgents/com.searchhelper.agent.plist",
+            f"{H}/Library/Application Support/.sh/searchmine", ["known", "odd_location", "unsigned"], scope="You", signed="unsigned", signer="", removable=True),
+        _pi("launch", "com.spotify.webhelper", f"{H}/Library/LaunchAgents/com.spotify.webhelper.plist",
+            "/Applications/Spotify.app/Contents/MacOS/SpotifyWebHelper", scope="You", signed="signed", signer="Developer ID Application: Spotify (2FNC3A47ZF)", removable=True),
+        _pi("launch", "com.docker.helper", "/Library/LaunchDaemons/com.docker.helper.plist",
+            "/Applications/Docker.app/Contents/MacOS/com.docker.helper", scope="System", signed="signed", signer="Developer ID Application: Docker Inc (9BNSXJN65R)"),
+        _pi("launch", "us.zoom.updater", f"{H}/Library/LaunchAgents/us.zoom.updater.plist",
+            "/Library/Application Support/zoom.us/ZoomUpdater.app/Contents/MacOS/ZoomUpdater", scope="You", signed="signed", signer="Developer ID Application: Zoom Video Communications, Inc.", removable=True)],
+    "extensions": [
+        _pi("extension", "Search Plus", f"{H}/Library/Application Support/Google/Chrome/Default/Extensions/abc", "Chrome · Default",
+            ["search_override", "not_store"], browser="Chrome"),
+        _pi("extension", "uBlock Origin", f"{H}/Library/Application Support/Google/Chrome/Default/Extensions/cjp", "Chrome · Default", browser="Chrome"),
+        _pi("extension", "1Password", f"{H}/Library/Application Support/Google/Chrome/Default/Extensions/aeb", "Chrome · Default", browser="Chrome")],
+    "settings": [_pi("hosts", "Hosts file", "/etc/hosts", "2 custom entries, 2 blocking")],
+    "errors": {}, "flagged": 2}
+
 RESULTS = {
-    "health": HEALTH, "junk": JUNK, "space": SPACE, "large": LARGE, "dupes": DUPES, "apps": APPS,
+    "health": HEALTH, "protect": PROTECT, "junk": JUNK, "space": SPACE, "large": LARGE, "dupes": DUPES, "apps": APPS,
     "speed": {"download": 487.3, "upload": 92.6, "ping": 11.4, "jitter": 1.8, "verdict": "Great for 4K streaming, gaming and video calls", "server": "speed.cloudflare.com"},
     "dns": {"results": [{"name": "Cloudflare", "ip": "1.1.1.1", "ms": 9.8, "ok": 6, "current": False},
                         {"name": "Google", "ip": "8.8.8.8", "ms": 14.2, "ok": 6, "current": False},
@@ -113,6 +146,10 @@ class Demo(server.Handler):
             html = (server.UI_DIR / "index.html").read_text(encoding="utf-8").replace("__TOKEN__", server.TOKEN)
             # Screenshots: no animations, so gauges show their final state instantly.
             html = html.replace("</style>", "*,*::before,*::after{transition:none!important;animation-duration:0s!important}</style>", 1)
+            q = self.path.split("?", 1)[1] if "?" in self.path else ""
+            m = __import__("re").search(r"scroll=([a-z]+)", q)
+            if m:
+                html = html.replace("</body>", f"<script>setTimeout(()=>{{const t=document.getElementById('{m.group(1)}');if(t)document.getElementById('main').scrollTop=t.offsetTop-24;}},1800)</script></body>", 1)
             return self._send(200, html.encode(), "text/html; charset=utf-8")
         if p.startswith("/api/") and self._authed():
             if p == "/api/system":
@@ -135,7 +172,7 @@ class Demo(server.Handler):
             return self._send(401, {"error": "unauthorized"})
         self._json_body()
         jobs = {"/api/scan/junk": "junk", "/api/scan/space": "space", "/api/scan/large": "large", "/api/scan/duplicates": "dupes",
-                "/api/scan/apps": "apps", "/api/net/speed": "speed", "/api/net/dns": "dns", "/api/scan/health": "health"}
+                "/api/scan/apps": "apps", "/api/net/speed": "speed", "/api/net/dns": "dns", "/api/scan/health": "health", "/api/scan/protect": "protect"}
         if p in jobs:
             return self._json({"job": jobs[p]})
         if p == "/api/net/info":
