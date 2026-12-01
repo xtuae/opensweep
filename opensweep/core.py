@@ -796,12 +796,8 @@ def _mac_app_info(app_path: str) -> dict:
 def list_apps(progress=None, cancel=None) -> list[dict]:
     apps = []
     if OS == "mac":
-        paths = []
-        for d in ["/Applications", str(HOME / "Applications")]:
-            try:
-                paths += [e.path for e in os.scandir(d) if e.name.endswith(".app")]
-            except OSError:
-                pass
+        paths = _mac_app_paths()
+        used = _mac_last_used(paths)
         for i, p in enumerate(paths):
             if progress:
                 progress(i / max(1, len(paths)), f"Measuring {os.path.basename(p)}")
@@ -812,7 +808,7 @@ def list_apps(progress=None, cancel=None) -> list[dict]:
             size, _ = tree_size(p, cancel)
             apps.append({"id": p, "name": info.get("CFBundleName") or os.path.basename(p)[:-4],
                          "version": info.get("CFBundleShortVersionString", ""), "bundle": bid,
-                         "size": size, "path": p, "kind": "mac"})
+                         "size": size, "path": p, "kind": "mac", "last_used": used.get(p)})
     elif OS == "windows":
         import winreg
         keys = [(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
@@ -863,6 +859,64 @@ def list_apps(progress=None, cancel=None) -> list[dict]:
                              "size": 0, "path": "", "kind": "snap", "command": f"sudo snap remove {parts[0]}"})
     apps.sort(key=lambda a: -a["size"])
     return apps
+
+
+def _mac_app_paths() -> list[str]:
+    """Apps in /Applications and ~/Applications, including one folder deep (e.g. Adobe apps)."""
+    paths = []
+    for d in ["/Applications", str(HOME / "Applications")]:
+        try:
+            for e in os.scandir(d):
+                if e.name.endswith(".app"):
+                    paths.append(e.path)
+                elif e.is_dir(follow_symlinks=False) and not e.name.startswith("."):
+                    try:
+                        paths += [x.path for x in os.scandir(e.path) if x.name.endswith(".app")]
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+    return paths
+
+
+def _mac_last_used(paths: list[str]) -> dict:
+    """When each app was last opened, from Spotlight's metadata ({path: timestamp})."""
+    from datetime import datetime
+    res = {}
+    for i in range(0, len(paths), 100):
+        chunk = paths[i:i + 100]
+        try:
+            out = subprocess.run(["mdls", "-name", "kMDItemLastUsedDate", "-raw", *chunk],
+                                 capture_output=True, text=True, timeout=60).stdout
+        except Exception:
+            continue
+        vals = out.split("\0")
+        if len(vals) < len(chunk):
+            continue
+        for p, v in zip(chunk, vals):
+            v = v.strip()
+            if v and v != "(null)":
+                try:
+                    res[p] = datetime.strptime(v, "%Y-%m-%d %H:%M:%S %z").timestamp()
+                except ValueError:
+                    pass
+    return res
+
+
+def list_apps_quick() -> list[dict]:
+    """Mac apps with when they were last opened, without measuring sizes (fast)."""
+    if OS != "mac":
+        return []
+    paths = _mac_app_paths()
+    used = _mac_last_used(paths)
+    out = []
+    for p in paths:
+        info = _mac_app_info(p)
+        if info.get("CFBundleIdentifier", "").startswith("com.apple."):
+            continue
+        out.append({"id": p, "name": info.get("CFBundleName") or os.path.basename(p)[:-4], "path": p,
+                    "last_used": used.get(p), "size": 0})
+    return out
 
 
 def _parse_human(s: str) -> int:

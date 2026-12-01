@@ -23,8 +23,8 @@ Ideas for after 1.0, grouped by value. Every feature keeps the founding rules:
 - **Shredder:** secure-erase selected files (with SSD caveats explained)
 
 ## Health & guidance
-- **Health summary** on Overview: one score from disk, memory, Trash, login items and junk, with recommendation cards ("Downloads holds 14 GB of installers", "3 apps unused for 6 months")
-- **Unused apps:** sort the Uninstaller by last opened
+- ~~**Health summary**~~ — shipped on Overview: one score from disk, memory, Trash, login items and junk, with recommendation cards ("Downloads holds 14 GB of installers", "3 apps unused for 6 months")
+- ~~**Unused apps**~~ — shipped: Uninstaller sorts by last opened
 - **Eject drives** from the drive cards
 
 ## Speed & maintenance

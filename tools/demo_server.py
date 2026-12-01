@@ -76,8 +76,15 @@ STARTUP = [{"id": f"s{i}", "name": n, "command": c, "scope": sc, "enabled": e, "
     ("com.docker.helper", "/Applications/Docker.app/Contents/MacOS/com.docker.helper", "All users", True, False),
     ("com.adobe.ccxprocess", "/Applications/Utilities/Adobe Creative Cloud/CCXProcess", "You", False, True)])]
 
+HEALTH = {"verdict": "attention", "checked": NOW, "summary": {}, "recommendations": [
+    {"id": "junk", "level": "warn", "title": "3.96 GB of junk", "text": "Caches, logs and temporary files that are safe to delete. Apps rebuild what they need.", "page": "junk", "label": "Review junk", "size": 0, "items": []},
+    {"id": "installers", "level": "tip", "title": "8.3 GB of old installers in Downloads", "text": "2 installer files you probably already used, such as ubuntu-24.04-desktop.iso, Xcode_17.xip.", "page": "large", "label": "Review in Large files", "size": 0,
+     "items": [{"name": "ubuntu-24.04-desktop.iso", "size": int(5.9 * GB)}, {"name": "Xcode_17.xip", "size": int(2.4 * GB)}]},
+    {"id": "unused_apps", "level": "tip", "title": "3 apps not opened in 6 months", "text": "Final Cut Pro, Docker, VLC. Uninstall the ones you don't need.", "page": "apps", "label": "Review apps", "size": 0,
+     "items": [{"name": "Final Cut Pro", "size": 0, "last_used": NOW - 86400 * 410}, {"name": "Docker", "size": 0, "last_used": NOW - 86400 * 260}, {"name": "VLC", "size": 0, "last_used": NOW - 86400 * 200}]}]}
+
 RESULTS = {
-    "junk": JUNK, "space": SPACE, "large": LARGE, "dupes": DUPES, "apps": APPS,
+    "health": HEALTH, "junk": JUNK, "space": SPACE, "large": LARGE, "dupes": DUPES, "apps": APPS,
     "speed": {"download": 487.3, "upload": 92.6, "ping": 11.4, "jitter": 1.8, "verdict": "Great for 4K streaming, gaming and video calls", "server": "speed.cloudflare.com"},
     "dns": {"results": [{"name": "Cloudflare", "ip": "1.1.1.1", "ms": 9.8, "ok": 6, "current": False},
                         {"name": "Google", "ip": "8.8.8.8", "ms": 14.2, "ok": 6, "current": False},
@@ -128,7 +135,7 @@ class Demo(server.Handler):
             return self._send(401, {"error": "unauthorized"})
         self._json_body()
         jobs = {"/api/scan/junk": "junk", "/api/scan/space": "space", "/api/scan/large": "large", "/api/scan/duplicates": "dupes",
-                "/api/scan/apps": "apps", "/api/net/speed": "speed", "/api/net/dns": "dns"}
+                "/api/scan/apps": "apps", "/api/net/speed": "speed", "/api/net/dns": "dns", "/api/scan/health": "health"}
         if p in jobs:
             return self._json({"job": jobs[p]})
         if p == "/api/net/info":

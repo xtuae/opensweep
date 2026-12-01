@@ -20,7 +20,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import core, monitor, network, protection, updater
+from . import core, health, monitor, network, protection, updater
 
 TOKEN = secrets.token_urlsafe(24)
 UI_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "ui"
@@ -176,6 +176,8 @@ class Handler(BaseHTTPRequestHandler):
                                                          b.get("root"), float(b.get("min_kb", 512)))})
             if path == "/api/scan/space":
                 return self._send(200, {"job": start_job("space", core.space_lens, b.get("path"))})
+            if path == "/api/scan/health":
+                return self._send(200, {"job": start_job("health", health.check)})
             if path == "/api/scan/protect":
                 return self._send(200, {"job": start_job("protect", protection.scan)})
             if path == "/api/protect/remove":

@@ -20,6 +20,7 @@ read in an afternoon.
 | **Startup Items** | See and disable programs that launch at login (reversible — nothing is deleted) |
 | **Network & Wi-Fi** | Real speed test, latency/jitter, Wi-Fi signal & band with tips, DNS server benchmark, DNS cache flush |
 | **Auto care** | Notifies you when any drive runs low (under 10% or 10 GB free) or the Trash gets big. On by default and keeps watching with the app closed, via a tiny background process started at login (turn it off on the Auto care page). Optional and off by default: cleans safe junk automatically when the system disk is nearly full, and (separate opt-in) empties the Trash. Other drives are only ever alerted on, never cleaned |
+| **Health summary** | On Overview: one plain status (good / worth doing / needs attention) and recommendation cards for low disk space on any drive, junk, a full Trash, old installers in Downloads, apps not opened in 6 months, protection that is off, low-space alerts that are off, and available updates. Each card opens the tool that fixes it |
 | **Protection** | Shows whether your system protection is on (Mac: Gatekeeper, SIP, firewall, FileVault, XProtect; Windows: Defender, definitions, firewall, with one-click Defender scans). Checks everything that starts by itself, browser extensions, proxy, browser policies, configuration profiles and the hosts file for adware, spyware and hijacker warning signs, and explains every flag. Offline; only your own startup items can be removed (to the Trash) |
 
 ## Safety design
