@@ -28,7 +28,7 @@ Ideas for after 1.0, grouped by value. Every feature keeps the founding rules:
 - **Eject drives** from the drive cards
 
 ## Speed & maintenance
-- **Live monitor in menu bar / system tray:** CPU, RAM, disk, network
+- ~~**Live monitor in menu bar / system tray**~~ — shipped: quick view with disk, memory, CPU, Trash, network and health
 - **Heavy consumers:** apps using the most CPU/RAM/battery, with quit button
 - **Maintenance scripts:** rebuild Spotlight/Windows Search index, repair disk permissions, run `fstrim`, free purgeable space, clear font caches (all with admin prompt)
 - **Battery health** (cycle count, capacity) on laptops

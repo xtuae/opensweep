@@ -9,6 +9,7 @@ Local-only web server that powers the OpenSweep interface.
 from __future__ import annotations
 
 import json
+import re
 import os
 import secrets
 import sys
@@ -138,6 +139,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/api/ping":
                 return self._send(200, {"ok": True})
+            if path == "/api/nav":
+                page, _nav["page"] = _nav.get("page"), None
+                return self._send(200, {"page": page})
             if path == "/api/system":
                 return self._send(200, core.system_info())
             if path == "/api/startup":
@@ -196,6 +200,12 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/trash":
                 return self._send(200, {"job": start_job("trash", _with_progress(core.trash_items),
                                                          list(b.get("paths", [])))})
+            if path == "/api/nav":
+                page = str(b.get("page", ""))
+                if not re.fullmatch(r"[a-z]*(!run)?", page):
+                    return self._send(400, {"error": "bad page"})
+                _nav["page"] = page or "home"
+                return self._send(200, {"ok": True})
             if path == "/api/update/check":
                 threading.Thread(target=updater.check, kwargs={"force": True}, daemon=True).start()
                 time.sleep(0.2)
@@ -277,6 +287,26 @@ def _watchdog(server, idle_seconds: int):
 
 _server = None
 _window = None
+_nav = {"page": None}
+
+
+def _write_app_info(port: int) -> None:
+    """Let the menu bar icon find this window (config folder is private to the user)."""
+    import atexit
+    p = monitor.config_dir() / "app.json"
+    try:
+        p.write_text(json.dumps({"pid": os.getpid(), "port": port, "token": TOKEN}), encoding="utf-8")
+        os.chmod(p, 0o600)
+    except OSError:
+        return
+
+    def gone():
+        try:
+            if json.loads(p.read_text(encoding="utf-8")).get("pid") == os.getpid():
+                p.unlink()
+        except (OSError, ValueError):
+            pass
+    atexit.register(gone)
 
 
 def _quit() -> None:
@@ -330,12 +360,14 @@ def main(argv=None):
     ap.add_argument("--no-browser", action="store_true", help="don't open the interface automatically")
     ap.add_argument("--keep-alive", action="store_true", help="don't exit when the interface is closed")
     ap.add_argument("--monitor", action="store_true", help="run low-space checks in the background, no window")
+    ap.add_argument("--page", default="", help="open at this page, e.g. junk or home!run")
     args = ap.parse_args(argv)
 
     if args.monitor:
         print(f"{core.APP_NAME} monitor running (settings: {monitor.config_dir() / 'settings.json'})")
         try:
-            monitor.run_forever()
+            from . import menubar
+            menubar.run(monitor.run_forever)  # the icon lives in this background process
         except KeyboardInterrupt:
             pass
         return
@@ -357,6 +389,9 @@ def main(argv=None):
     global _server
     server = _server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     url = f"http://127.0.0.1:{server.server_address[1]}/"
+    _write_app_info(server.server_address[1])
+    if re.fullmatch(r"[a-z]+(!run)?", args.page or ""):
+        url += "#" + args.page
     print(f"{core.APP_NAME} {core.VERSION} running at {url}  (press Ctrl+C to quit)")
 
     if not args.no_browser:

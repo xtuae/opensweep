@@ -890,6 +890,7 @@ async function care(m){
     <section><div class="sec-h"><h2>Watching</h2></div>
       <label class="opt"><div><b>Notify me when space runs low</b><span>Checks every <input class="num-in" type="number" data-k="check_minutes" min="5" max="1440" value="${s.check_minutes}"> minutes.</span></div><input type="checkbox" class="tg" data-k="monitor_enabled" ${s.monitor_enabled?"checked":""}></label>
       <label class="opt sub"><div><b>Keep watching when OpenSweep is closed</b><span>A tiny background process with no window, started at login. It only reads free space; it never deletes anything unless you turn on cleaning below.</span></div><input type="checkbox" class="tg" data-k="start_at_login" ${s.start_at_login?"checked":""} ${s.monitor_enabled?"":"disabled"}></label>
+      <label class="opt sub"><div><b>${OSN==="mac"?"Show OpenSweep in the menu bar":"Show OpenSweep in the system tray"}</b><span>A quick view of free space on every drive, memory, CPU, network speed and your computer’s health, one click away. Needs “Keep watching when OpenSweep is closed”.</span></div><input type="checkbox" class="tg" data-k="menubar_icon" ${s.menubar_icon?"checked":""} ${s.monitor_enabled&&s.start_at_login?"":"disabled"}></label>
       <label class="opt sub"><div><b>Watch every drive</b><span>Also alert for other internal and external disks, not just the system disk. Other drives are never cleaned automatically.</span></div><input type="checkbox" class="tg" data-k="watch_all_drives" ${s.watch_all_drives?"checked":""} ${s.monitor_enabled?"":"disabled"}></label></section>
     <section><div class="sec-h"><h2>Updates</h2><button class="btn line" id="updChk">${ic("refresh")} Check now</button></div>
       <label class="opt"><div><b>Update OpenSweep automatically</b><span>Once a day OpenSweep asks GitHub for the latest release. New versions are downloaded, checked against their published checksum, and installed the next time you open the app. Nothing about you is sent.</span><div class="s mono" id="updLine" style="margin-top:6px;font-size:11.5px;color:var(--ink-3)"></div></div><input type="checkbox" class="tg" data-k="auto_update" ${s.auto_update?"checked":""}></label></section>
@@ -991,6 +992,8 @@ if (VIEWS[hPage]) start=hPage;
 go(VIEWS[start]?start:"home");
 if (hAct==="run") setTimeout(()=>($("#go")||$("#st"))?.click(),600);
 setInterval(()=>api("/api/ping").catch(()=>{}),10000);
+// The menu bar quick view can send this window to a page.
+setInterval(async()=>{ try{ const r=await api("/api/nav"); if(!r.page) return; const [p,a]=r.page.split("!"); if(!VIEWS[p]) return; go(p); if(a==="run") setTimeout(()=>($("#go")||$("#st"))?.click(),500); }catch{} },1500);
 document.addEventListener("keydown",e=>{ if(e.target.matches("input,select,textarea")||e.metaKey||e.ctrlKey||e.altKey) return;
   const k=parseInt(e.key,10); if(k>=0&&k<=9){ const ps=PAGES.filter(p=>p.length>1); const t=ps[k===0?9:k-1]; if(t) go(t[0]); } });
 </script>

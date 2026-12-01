@@ -41,6 +41,18 @@ class TestServer(unittest.TestCase):
         self.assertNotIn(b"__TOKEN__", data)
         self.assertIn("default-src 'self'", h["Content-Security-Policy"])
 
+    def test_nav_round_trip_and_validation(self):
+        st, _, _ = self.req("POST", "/api/nav", {"page": "junk!run"})
+        self.assertEqual(st, 200)
+        st, data, _ = self.req("GET", "/api/nav")
+        self.assertEqual(json.loads(data)["page"], "junk!run")
+        st, data, _ = self.req("GET", "/api/nav")
+        self.assertIsNone(json.loads(data)["page"])  # consumed once
+        st, _, _ = self.req("POST", "/api/nav", {"page": "javascript:alert(1)"})
+        self.assertEqual(st, 400)
+        st, _, _ = self.req("POST", "/api/nav", {"page": "junk"}, token=False)
+        self.assertEqual(st, 401)
+
     def test_api_requires_token(self):
         for method, path in [("GET", "/api/system"), ("POST", "/api/clean/junk"), ("POST", "/api/trash")]:
             st, _, _ = self.req(method, path, body={} if method == "POST" else None, token=False)

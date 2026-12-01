@@ -1,0 +1,78 @@
+"""Menu bar / tray helpers that don't need a screen."""
+
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from opensweep import core, menubar, monitor  # noqa: E402
+
+GB = 1024 ** 3
+NETSTAT = """Name       Mtu   Network       Address            Ipkts Ierrs     Ibytes    Opkts Oerrs     Obytes  Coll
+lo0        16384 <Link#1>                        564262     0  788920577   564262     0  788920577     0
+en0        1500  <Link#11>   aa:bb:cc:dd:ee:ff  1000     0     5000000      900     0     700000     0
+en0        1500  192.168.1     192.168.1.24      1000     -     5000000      900     -     700000     -
+utun3      1380  <Link#20>                          10     0        999         10     0        999     0
+"""
+
+
+class TestMenubar(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="opensweep-mb-"))
+        self.p = [mock.patch.object(core, "HOME", self.tmp),
+                  mock.patch.dict(os.environ, {"APPDATA": str(self.tmp / "AppData"), "XDG_CONFIG_HOME": str(self.tmp / ".config")})]
+        for x in self.p:
+            x.start()
+
+    def tearDown(self):
+        for x in self.p:
+            x.stop()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_worst_drive_and_short(self):
+        ds = [{"name": "A", "free": 50 * GB, "level": "ok"}, {"name": "B", "free": 9 * GB, "level": "low"},
+              {"name": "C", "free": 3 * GB, "level": "critical"}]
+        self.assertEqual(menubar.worst_drive(ds)["name"], "C")
+        self.assertIsNone(menubar.worst_drive(ds[:1]))
+        self.assertEqual(menubar.short(3.46 * GB), "3.5 GB")
+        self.assertEqual(menubar.short(123 * GB), "123 GB")
+
+    @unittest.skipUnless(core.OS == "mac", "netstat format")
+    def test_mac_network_counts_only_real_interfaces(self):
+        with mock.patch.object(menubar.subprocess, "run", return_value=mock.Mock(stdout=NETSTAT)):
+            self.assertEqual(menubar.Sampler.net_bytes(), (5000000, 700000))
+
+    def test_network_rate(self):
+        s = menubar.Sampler()
+        seq = iter([(1000, 100), (3000, 600)])
+        with mock.patch.object(menubar.Sampler, "net_bytes", side_effect=lambda: next(seq)), \
+                mock.patch.object(menubar.time, "time", side_effect=[10.0, 12.0]):
+            self.assertEqual(s.net(), {"down": None, "up": None})  # first sample
+            self.assertEqual(s.net(), {"down": 1000.0, "up": 250.0})
+
+    def test_app_info_only_when_running(self):
+        p = monitor.config_dir() / "app.json"
+        p.write_text(json.dumps({"pid": os.getpid(), "port": 1234, "token": "t"}))
+        self.assertEqual(menubar.app_info()["port"], 1234)
+        p.write_text(json.dumps({"pid": 999999, "port": 1, "token": "t"}))
+        self.assertIsNone(menubar.app_info())
+
+    def test_icon_on_by_default_and_files_exist(self):
+        self.assertTrue(monitor.load_settings()["menubar_icon"])
+        for f in ("quick.html", "menubar.png", "menubar@2x.png", "tray.png"):
+            self.assertTrue((menubar.UI_DIR / f).exists(), f)
+
+    def test_falls_back_without_gui_libraries(self):
+        ran = []
+        with mock.patch.object(menubar, "available", return_value=False):
+            menubar.run(lambda: ran.append(1))
+        self.assertEqual(ran, [1])
+
+
+if __name__ == "__main__":
+    unittest.main()

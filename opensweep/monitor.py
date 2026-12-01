@@ -37,6 +37,7 @@ DEFAULTS = {
     "critical_percent": 5,        # "nearly full" threshold
     "check_minutes": 30,
     "auto_update": True,          # download and install new versions from GitHub Releases
+    "menubar_icon": True,         # quick-view icon in the menu bar (macOS) / system tray
 }
 LIMITS = {
     "low_disk_percent": (1, 50), "low_disk_gb": (1, 500), "trash_limit_gb": (1, 500),
@@ -200,7 +201,16 @@ def _other_mounts() -> list[tuple[str, str]]:
 def system_name() -> str:
     if core.OS == "windows":
         return os.environ.get("SystemDrive", "C:")
-    return "Your Mac’s disk" if core.OS == "mac" else "Your system disk"
+    if core.OS == "mac":
+        # /Volumes holds a link to "/" named after the startup disk (usually "Macintosh HD")
+        try:
+            for e in os.scandir("/Volumes"):
+                if e.is_symlink() and os.path.realpath(e.path) == "/":
+                    return e.name
+        except OSError:
+            pass
+        return "Macintosh HD"
+    return "Your system disk"
 
 
 def drives(all_drives: bool = True) -> list[dict]:
