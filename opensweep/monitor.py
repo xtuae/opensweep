@@ -550,17 +550,31 @@ def run_forever(stop: threading.Event | None = None) -> None:
     if not _acquire():
         return
     last = 0.0
+    me = _exe_id()
     try:
         while not stop.is_set():
             s = load_settings()  # re-read every minute so settings changes apply quickly
             if not wants_background(s):
                 return
+            if me and _exe_id() != me:
+                return  # OpenSweep was updated: exit so the new version's watcher takes over
             if time.time() - last >= s["check_minutes"] * 60:
                 last = time.time()
                 _check_logged(s)
             stop.wait(60)
     finally:
         _release()
+
+
+def _exe_id():
+    """Identity of the installed program file (changes when an update replaces it)."""
+    if not getattr(sys, "frozen", False):
+        return None
+    try:
+        st = os.stat(sys.executable)
+        return (st.st_ino, st.st_mtime)
+    except OSError:
+        return ("gone",)
 
 
 def ensure_running() -> bool:

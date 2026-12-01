@@ -138,6 +138,14 @@ class TestSingleInstance(MonitorBase):
             chk.assert_not_called()
         self.assertFalse(monitor.is_running())
 
+    def test_watcher_exits_after_update(self):
+        ids = iter([(1, 1.0), (2, 2.0)])
+        with mock.patch.object(monitor, "_exe_id", side_effect=lambda: next(ids)), \
+                mock.patch.object(monitor, "check_once") as chk:
+            monitor.run_forever()  # first loop sees a different program file and exits
+        chk.assert_not_called()
+        self.assertFalse(monitor.is_running())
+
     def test_ensure_running_skips_when_already_running(self):
         self.assertTrue(monitor._acquire())
         try:
