@@ -7,6 +7,7 @@ Ideas for after 1.0, grouped by value. Every feature keeps the founding rules:
 - **Faster Space Lens:** stream results as folders finish, cache sizes, sunburst/treemap view
 - **Undo log:** "Recently cleaned" history with one-click restore for anything moved to Trash
 - ~~**Scheduled clean**~~ — shipped as **Auto care**: low-space and Trash alerts, optional auto-clean when nearly full
+- ~~**Other drives**~~ — shipped: Space Lens, Duplicates and Large files work on any connected drive
 - **Exclusion list:** "never touch this folder/app" in Settings
 - **Code-signed builds:** free signing for open-source projects via SignPath Foundation (Windows); notarization for macOS
 - **Auto-update check** (opt-in, GitHub Releases only, no other network calls)
@@ -20,6 +21,11 @@ Ideas for after 1.0, grouped by value. Every feature keeps the founding rules:
 - **Language files** (unused app localizations) on macOS
 - **Docker / Homebrew / pip / conda / Xcode archives** cleanup with size preview
 - **Shredder:** secure-erase selected files (with SSD caveats explained)
+
+## Health & guidance
+- **Health summary** on Overview: one score from disk, memory, Trash, login items and junk, with recommendation cards ("Downloads holds 14 GB of installers", "3 apps unused for 6 months")
+- **Unused apps:** sort the Uninstaller by last opened
+- **Eject drives** from the drive cards
 
 ## Speed & maintenance
 - **Live monitor in menu bar / system tray:** CPU, RAM, disk, network
@@ -42,7 +48,7 @@ Ideas for after 1.0, grouped by value. Every feature keeps the founding rules:
 ## Platforms
 - **Android TV / Google TV / Android phones** — see below
 - **Linux:** apt/dnf/pacman uninstall with polkit, AppImage manager
-- **Native window** by default (pywebview bundled) instead of browser tab
+- ~~**Native window**~~ — shipped: the apps open in their own window, with the OpenSweep icon
 
 ### Android TV
 The desktop app **can't run on Android TV** (Python desktop programs don't run on Android, and TVs have no mouse/keyboard).
