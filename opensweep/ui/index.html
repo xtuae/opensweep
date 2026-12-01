@@ -319,6 +319,28 @@ aside{background:color-mix(in srgb,var(--paper-2) 55%,var(--paper))}
 .upd b{font-size:13px}
 .upd small{font:11px var(--mono);color:var(--ink-3)}
 .upd .btn{justify-content:center;padding:7px 12px;font-size:13px}
+.pstat{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:4px}
+.pcard{border:1px solid var(--rule);border-radius:12px;background:var(--sheet);padding:14px 16px;display:grid;grid-template-columns:auto 1fr;gap:3px 12px;align-items:start}
+.pcard .dot{grid-row:span 3;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;margin-top:1px}
+.pcard .dot .ico{width:14px;height:14px;stroke-width:2.4}
+.pcard.on .dot{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.pcard.warn .dot{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.pcard.off .dot{background:color-mix(in srgb,var(--danger) 15%,transparent);color:var(--danger)}
+.pcard.unknown .dot{background:var(--paper-2);color:var(--ink-3)}
+.pcard b{font-size:13.5px}
+.pcard span{font-size:12.5px;color:var(--ink-2)}
+.pcard em{font-style:normal;font-size:12px;color:var(--accent)}
+.verdict{display:flex;gap:18px;align-items:center;padding:26px 0;border-bottom:1px solid var(--rule)}
+.verdict .badge.lg{flex:none}
+.verdict.good .badge.lg{background:linear-gradient(145deg,color-mix(in srgb,var(--ok) 70%,#fff),var(--ok))}
+.verdict.look .badge.lg{background:linear-gradient(145deg,color-mix(in srgb,var(--warn) 70%,#fff),var(--warn))}
+.verdict h2{font:500 30px/1.1 var(--serif);letter-spacing:-.01em;margin:0 0 4px}
+.verdict p{margin:0;color:var(--ink-2)}
+.tbl tr.flag td{background:color-mix(in srgb,var(--warn) 7%,transparent)}
+.tbl tr.flag td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
+.why{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.why span{font:11px var(--sans);color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent);border-radius:5px;padding:2px 7px}
+.signer{font:11px var(--mono);color:var(--ink-3)}
 .stage-opt{display:flex;align-items:center;gap:10px;justify-content:center;margin:0 0 6px;font:12.5px var(--mono);color:var(--ink-2)}
 @media (prefers-reduced-motion:reduce){.orb *,.scan::before{animation:none!important}}
 
@@ -399,6 +421,10 @@ const ICONS={
  other:'<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>',
 };
 Object.assign(ICONS,{
+ protect:'<path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+ puzzle:'<path d="M9 4h3a2 2 0 1 1 4 0h3v5a2 2 0 1 1 0 4v6h-6a2 2 0 1 0-4 0H4v-6a2 2 0 1 0 0-4V4z"/>',
+ rocket:'<path d="M12 3c3 2 5 5.5 5 10l-2.5 3h-5L7 13c0-4.5 2-8 5-10z"/><circle cx="12" cy="10" r="1.6"/><path d="M9.5 16l-2 4M14.5 16l2 4"/>',
+ globe2:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
  house:'<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
  disk:'<rect x="3" y="6" width="18" height="12" rx="3"/><circle cx="16.5" cy="12" r="1.3"/><path d="M6.5 12h5"/>',
  drive:'<rect x="6" y="3" width="12" height="18" rx="3"/><circle cx="12" cy="14.5" r="2.6"/><path d="M9.5 7h5"/>',
@@ -467,7 +493,9 @@ const PAGES = [
   ["Clean"],
   ["junk","System junk"],["large","Large files"],["dupes","Duplicates"],["space","Space lens"],
   ["Tune"],
-  ["apps","Uninstaller"],["startup","Login items"],["net","Network"],["care","Auto care"],
+  ["apps","Uninstaller"],["startup","Login items"],["net","Network"],
+  ["Protect"],
+  ["protect","Protection"],["care","Auto care"],
 ];
 let n=0;
 for (const p of PAGES) {
@@ -475,7 +503,7 @@ for (const p of PAGES) {
   n++; $("#idx").insertAdjacentHTML("beforeend",`<button data-p="${p[0]}"><span class="n">${ic(p[0])}</span><span>${p[1]}</span><span class="num">${String(n).padStart(2,"0")}</span></button>`);
 }
 $("#idx").querySelectorAll("button").forEach(b=>b.onclick=()=>go(b.dataset.p));
-const VIEWS = {home,junk,large,dupes,space,apps,startup,net,care};
+const VIEWS = {home,junk,large,dupes,space,apps,startup,net,protect,care};
 function go(p){
   if (currentJob) api("/api/job/cancel",{id:currentJob}).catch(()=>{});
   $("#idx").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.p===p));
@@ -487,7 +515,7 @@ function num(p){ let i=0; for (const x of PAGES){ if(x.length>1){ i++; if(x[0]==
 const label = k => PAGES.find(x=>x[0]===k)[1];
 const header = (p, title, lede, right="") => `<div class="head"><div class="head-t"><span class="badge lg">${ic(p)}</span><div><p class="kicker"><em>${num(p)}</em> &nbsp;/&nbsp; ${esc(PAGES.find(x=>x[0]===p)[1])}</p><h1>${title}</h1><p class="lede">${lede}</p></div></div>${right}</div>`;
 
-const SATS={junk:["logs","temp","crash"],large:["video","archive","installer"],dupes:["image","document","dupes"],space:["folder","disk","image"]};
+const SATS={protect:["rocket","puzzle","globe2"],junk:["logs","temp","crash"],large:["video","archive","installer"],dupes:["image","document","dupes"],space:["folder","disk","image"]};
 function orb(p){ const s=SATS[p]||["folder","image","document"];
   return `<div class="orb" aria-hidden="true"><div class="glow"></div>
     <svg class="orbits" viewBox="0 0 300 300"><circle cx="150" cy="150" r="141" fill="none" stroke="var(--rule-2)" stroke-dasharray="2 7"/><circle cx="150" cy="150" r="116" fill="none" stroke="var(--accent)" stroke-opacity=".22"/><circle cx="150" cy="9" r="5" fill="var(--accent)"/><circle cx="34" cy="233" r="3.5" fill="var(--accent)" opacity=".55"/><circle cx="266" cy="150" r="3" fill="var(--ink-3)"/></svg>
@@ -873,6 +901,47 @@ async function care(m){
   draw();
 }
 
+/* ------------------------------------------------------------ protection */
+const PICON={launch:"rocket",run:"rocket",task:"rocket",autostart:"rocket",cron:"rocket",extension:"puzzle",hosts:"document",proxy:"globe2",policy:"globe2",profile:"protect"};
+async function protect(m){
+  const lede="Checks your system’s built-in protection, then looks for adware, spyware and browser hijackers in everything that starts by itself or changes your browser. Works offline.";
+  m.innerHTML=stage("protect","Protection",lede,"","Check");
+  $("#go").onclick=async()=>{
+    m.innerHTML=header("protect","Protection",lede,`<button class="btn line" id="again">${ic("refresh")} Check again</button>`)+'<div id="out"></div>';
+    $("#again").onclick=()=>protect(m);
+    const r=await runJob("/api/scan/protect",{},$("#out")); if(!r) return;
+    const all=[...r.startup,...r.extensions,...r.settings], off=r.status.filter(c=>c.state==="off"||c.state==="warn");
+    const good=!r.flagged&&!off.length;
+    const SYM={on:"check",warn:"crash",off:"crash",unknown:"other"};
+    const row=it=>`<tr class="${it.flags.length?"flag":""}" data-id="${esc(it.id)}"><td></td><td style="width:42px"><span class="badge sm ${it.flags.length?"":"mute"}">${ic(PICON[it.kind]||"other")}</span></td>
+      <td><span class="t">${esc(it.name)}</span><span class="p">${esc(it.program||it.path)}</span>
+        ${it.signer?`<span class="signer">${it.signed==="signed"?"Signed by ":""}${esc(it.signer)}</span>`:it.signed==="unsigned"?'<span class="signer">Not signed</span>':""}
+        ${it.reasons.length?`<div class="why">${it.reasons.map(x=>`<span>${esc(x)}</span>`).join("")}</div>`:""}
+        ${it.note?`<span class="signer" style="display:block;margin-top:4px">${esc(it.note)}</span>`:""}</td>
+      <td class="r hide-sm"><span class="tag">${esc(it.scope||it.browser||"")}</span></td>
+      <td class="r">${it.path&&/[\\/]/.test(it.path)?`<button class="ib" title="Show in folder" data-r="${esc(it.path)}">${ic("folder")}</button>`:""}</td>
+      <td class="r">${it.removable?`<button class="btn line" data-rm="${esc(it.id)}">${ic("trash")} Remove</button>`:""}</td></tr>`;
+    const group=(title,list,empty)=>`<section><div class="sec-h"><h2>${title}</h2><small class="mono">${list.length} checked${list.filter(i=>i.flags.length).length?` · <span style="color:var(--warn)">${list.filter(i=>i.flags.length).length} worth a look</span>`:""}</small></div>
+      ${list.length?`<table class="tbl"><tbody>${list.map(row).join("")}</tbody></table>`:`<p class="signer">${empty}</p>`}</section>`;
+    $("#out").innerHTML=`<div class="verdict ${good?"good":"look"}"><span class="badge lg">${ic(good?"protect":"crash")}</span><div>
+        <h2>${good?"Nothing suspicious found":r.flagged?`${r.flagged} item${r.flagged>1?"s":""} worth a look`:"Some protection is off"}</h2>
+        <p>${all.length} startup items, extensions and settings checked${off.length?` · ${off.length} protection setting${off.length>1?"s":""} need attention`:""}. Flags explain exactly why; they don’t always mean something is harmful.</p></div></div>
+      <section><div class="sec-h"><h2>Your system’s protection</h2>${OSN==="windows"?`<div class="row"><button class="btn line" id="dq">${ic("scan")} Defender quick scan</button><button class="btn line" id="df">Full scan</button></div>`:""}</div>
+        <div class="pstat">${r.status.map(c=>`<div class="pcard ${c.state}"><span class="dot">${ic(SYM[c.state])}</span><b>${esc(c.name)}</b><span>${esc(c.detail)}</span>${c.advice?`<em>${esc(c.advice)}</em>`:""}</div>`).join("")}</div><div id="dout"></div></section>
+      ${group("Starts by itself",r.startup,"Nothing found.")}
+      ${group("Browser extensions",r.extensions,"No extensions found.")}
+      ${group("Browser and network settings",r.settings,"No proxy, policies, profiles or hosts-file changes.")}
+      ${Object.values(r.errors||{}).map(e=>`<p class="note">${esc(e)}</p>`).join("")}`;
+    wireReveal($("#out"));
+    $("#out").querySelectorAll("[data-rm]").forEach(b=>b.onclick=async()=>{
+      const it=all.find(x=>x.id===b.dataset.rm);
+      if(!await ask(`<h3>Remove “${esc(it.name)}”?</h3><p>It’s stopped and its startup file goes to the Trash, so you can put it back from there. The program it started isn’t deleted.</p>`,"Remove")) return;
+      try{ await api("/api/protect/remove",{id:it.id}); b.closest("tr").remove(); toast("Moved to the Trash. It won’t start again."); }catch(e){ toast(e.message,6000); } });
+    const def=async t=>{ const x=await runJob("/api/protect/defender",{type:t},$("#dout")); if(x) $("#dout").innerHTML=`<p class="note"><b>${x.threats?"Defender found threats.":"Defender found no threats."}</b> ${x.threats?"Open Windows Security › Protection history to review them.":""}</p>`; };
+    if($("#dq")){ $("#dq").onclick=()=>def("quick"); $("#df").onclick=()=>def("full"); }
+  };
+}
+
 /* ------------------------------------------------------------ boot */
 refreshGauge(); refreshUpdate(); setInterval(refreshUpdate,5*60*1000);
 let start="home"; try{ start=localStorage.getItem("os.page")||"home" }catch{}
@@ -883,7 +952,7 @@ go(VIEWS[start]?start:"home");
 if (hAct==="run") setTimeout(()=>($("#go")||$("#st"))?.click(),600);
 setInterval(()=>api("/api/ping").catch(()=>{}),10000);
 document.addEventListener("keydown",e=>{ if(e.target.matches("input,select,textarea")||e.metaKey||e.ctrlKey||e.altKey) return;
-  const k=parseInt(e.key,10); if(k>=1&&k<=9){ const ps=PAGES.filter(p=>p.length>1); go(ps[k-1][0]); } });
+  const k=parseInt(e.key,10); if(k>=0&&k<=9){ const ps=PAGES.filter(p=>p.length>1); const t=ps[k===0?9:k-1]; if(t) go(t[0]); } });
 </script>
 </body>
 </html>

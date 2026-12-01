@@ -41,8 +41,9 @@ Ideas for after 1.0, grouped by value. Every feature keeps the founding rules:
 - **Router-side tips:** QoS, band steering, firmware update reminders
 
 ## Security
-- **Malware scan** using the free, open-source **ClamAV** engine (optional download), plus checks for known adware launch agents / browser extensions
-- **Browser extension manager** (list & remove from all browsers)
+- ~~**Adware and persistence check**~~ — shipped as **Protection** (startup items, extensions, proxy, policies, profiles, hosts file; system protection status; Defender scans on Windows)
+- **Deep virus scan** using the free, open-source **ClamAV** engine (optional download)
+- **Browser extension manager:** remove extensions directly (listing shipped in Protection)
 - **App permission review** (camera/mic/location access) on macOS
 
 ## Platforms
