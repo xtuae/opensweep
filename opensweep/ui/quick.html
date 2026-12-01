@@ -7,17 +7,15 @@
 <title>OpenSweep quick view</title>
 <style>
 :root{
-  --ink:#161513; --ink-2:#5c5a54; --ink-3:#8f8c83; --card:rgba(255,255,255,.62); --rule:rgba(0,0,0,.08); --track:rgba(0,0,0,.08);
-  --accent:#3347f5; --accent-soft:rgba(51,71,245,.12); --ok:#2d7a4f; --warn:#b7791f; --danger:#c8361b;
+  /* Always dark: a solid panel that stays readable over any wallpaper. */
+  color-scheme:dark;
+  --bg:#121318; --ink:#f4f3ef; --ink-2:#c9c7c0; --ink-3:#9a988f; --card:#1d1f27; --rule:#2c2f3a; --track:#2a2d38;
+  --accent:#8f9dff; --accent-strong:#5b6cff; --ok:#5fd394; --warn:#f2b552; --danger:#ff7559;
   --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",sans-serif;
   --serif:"New York",ui-serif,Georgia,serif; --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
 }
-@media (prefers-color-scheme: dark){:root{
-  --ink:#f1f0ec; --ink-2:#b4b2aa; --ink-3:#85837b; --card:rgba(255,255,255,.07); --rule:rgba(255,255,255,.09); --track:rgba(255,255,255,.1);
-  --accent:#8f9dff; --accent-soft:rgba(131,148,255,.16); --ok:#5fc48c; --warn:#e3a740; --danger:#ff7a5c;
-}}
 *{box-sizing:border-box}
-html,body{margin:0;background:transparent;color:var(--ink);font:13px/1.4 var(--sans);-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;cursor:default}
+html,body{margin:0;background:var(--bg);min-height:100%;color:var(--ink);font:13px/1.4 var(--sans);-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;cursor:default}
 .wrap{padding:14px 14px 12px}
 .top{display:flex;align-items:center;gap:9px;margin-bottom:12px}
 .logo{width:24px;height:24px;flex:none}
@@ -26,7 +24,7 @@ html,body{margin:0;background:transparent;color:var(--ink);font:13px/1.4 var(--s
 .pill i{width:7px;height:7px;border-radius:50%;background:var(--ink-3)}
 .pill.good i{background:var(--ok)} .pill.attention i{background:var(--warn)} .pill.act i{background:var(--danger)}
 .card{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:10px 12px;margin-bottom:8px}
-.lbl{font:10px var(--mono);text-transform:uppercase;letter-spacing:.12em;color:var(--ink-3)}
+.lbl{font:600 10px var(--mono);text-transform:uppercase;letter-spacing:.12em;color:var(--ink-3)}
 .drive{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:baseline;padding:6px 0}
 .drive+.drive{border-top:1px solid var(--rule)}
 .drive b{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -51,8 +49,7 @@ html,body{margin:0;background:transparent;color:var(--ink);font:13px/1.4 var(--s
 .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 button{font:600 12.5px var(--sans);border-radius:9px;padding:8px 10px;cursor:pointer;border:1px solid var(--rule);background:var(--card);color:var(--ink)}
 button:hover{border-color:var(--accent);color:var(--accent)}
-button.hot{background:var(--accent);border-color:var(--accent);color:#fff}
-@media (prefers-color-scheme: dark){button.hot{color:#0b0d1c}}
+button.hot{background:var(--accent-strong);border-color:var(--accent-strong);color:#fff}
 button.hot:hover{filter:brightness(1.08);color:#fff}
 .foot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font:10.5px var(--mono);color:var(--ink-3)}
 .foot a{color:var(--ink-3);text-decoration:none;cursor:pointer}

@@ -272,6 +272,11 @@ def _run_mac(monitor_loop) -> None:
             self.popover = NSPopover.alloc().init()
             self.popover.setBehavior_(1)  # transient: closes when you click elsewhere
             self.popover.setAnimates_(True)
+            try:  # dark popover so its edge and arrow match the dark quick view
+                from AppKit import NSAppearance
+                self.popover.setAppearance_(NSAppearance.appearanceNamed_("NSAppearanceNameDarkAqua"))
+            except Exception:
+                pass
             cfg = WKWebViewConfiguration.alloc().init()
             ucc = WKUserContentController.alloc().init()
             ucc.addScriptMessageHandler_name_(self, "opensweep")
