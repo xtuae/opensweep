@@ -18,7 +18,9 @@ class MonitorBase(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="opensweep-mon-"))
         self.p = [mock.patch.object(core, "HOME", self.tmp),
-                  mock.patch.dict(os.environ, {"APPDATA": str(self.tmp / "AppData"), "XDG_CONFIG_HOME": str(self.tmp / ".config")})]
+                  mock.patch.dict(os.environ, {"APPDATA": str(self.tmp / "AppData"), "XDG_CONFIG_HOME": str(self.tmp / ".config")}),
+                  # never start a real background process from a test
+                  mock.patch.object(monitor.subprocess, "Popen", side_effect=AssertionError("would start a process"))]
         for x in self.p:
             x.start()
         self.sent = []
@@ -34,7 +36,7 @@ class MonitorBase(unittest.TestCase):
         s.update(kw)
         return s
 
-    def run_check(self, free_gb, total_gb=500, trash_gb=0, now=1_000_000.0, settings=None, freed_by=None):
+    def run_check(self, free_gb, total_gb=500, trash_gb=0, now=1_000_000.0, settings=None, freed_by=None, others=()):
         state = {"free": free_gb * GB}
 
         def disk():
@@ -48,7 +50,7 @@ class MonitorBase(unittest.TestCase):
 
         return monitor.check_once(now=now, measure_disk=disk, measure_trash=lambda: trash_gb * GB if trash_gb is not None else None,
                                   notifier=lambda t, b: self.sent.append((t, b)), cleaner=cleaner,
-                                  settings=settings or self.settings())
+                                  settings=settings or self.settings(), measure_others=lambda: list(others))
 
 
 class TestLevels(MonitorBase):
@@ -86,6 +88,69 @@ class TestLevels(MonitorBase):
         self.assertEqual(self.sent, [])
 
 
+class TestOtherDrives(MonitorBase):
+    def drive(self, name, free_gb, total_gb=1000):
+        return {"path": f"/Volumes/{name}", "name": name, "total": total_gb * GB, "free": free_gb * GB, "used": 0}
+
+    def test_other_drive_low_notifies_by_name(self):
+        r = self.run_check(free_gb=200, others=[self.drive("Backup", 70)])
+        self.assertEqual(len(self.sent), 1)
+        self.assertEqual(self.sent[0][0], "Backup is running low")
+        self.assertEqual(r["others"][0]["level"], "low")
+
+    def test_other_drive_never_auto_cleaned(self):
+        self.run_check(free_gb=200, others=[self.drive("Backup", 5)], settings=self.settings(auto_clean_junk=True))
+        self.assertEqual(self.cleaned, [])
+        self.assertIn("nearly full", self.sent[0][0])
+
+    def test_each_drive_rate_limited_separately(self):
+        others = [self.drive("A", 70), self.drive("B", 70)]
+        self.run_check(free_gb=200, others=others)
+        self.run_check(free_gb=200, others=others, now=1_000_000 + 60)
+        self.assertEqual(sorted(t for t, _ in self.sent), ["A is running low", "B is running low"])
+
+    def test_broken_drive_listing_is_ignored(self):
+        def boom():
+            raise OSError("gone")
+        r = monitor.check_once(now=1.0, measure_disk=lambda: {"total": 100 * GB, "free": 50 * GB, "used": 50 * GB},
+                               measure_trash=lambda: 0, notifier=lambda t, b: None, settings=self.settings(),
+                               measure_others=boom)
+        self.assertEqual(r["level"], "ok")
+
+    def test_real_drive_list_starts_with_system_drive(self):
+        ds = monitor.drives(True)
+        self.assertTrue(ds[0]["system"])
+        self.assertTrue(all(d["total"] >= 8 * GB for d in ds[1:]))
+
+
+class TestSingleInstance(MonitorBase):
+    def test_only_one_monitor_holds_the_lock(self):
+        self.assertFalse(monitor.is_running())
+        self.assertTrue(monitor._acquire())
+        self.assertTrue(monitor.is_running())
+        monitor._release()
+        self.assertFalse(monitor.is_running())
+
+    def test_background_exits_when_turned_off(self):
+        with mock.patch.object(monitor, "load_settings", return_value=dict(monitor.DEFAULTS, start_at_login=False)), \
+                mock.patch.object(monitor, "check_once") as chk:
+            monitor.run_forever()
+            chk.assert_not_called()
+        self.assertFalse(monitor.is_running())
+
+    def test_ensure_running_skips_when_already_running(self):
+        self.assertTrue(monitor._acquire())
+        try:
+            self.assertFalse(monitor.ensure_running())  # Popen would raise if called
+        finally:
+            monitor._release()
+
+    def test_ensure_running_starts_monitor_command(self):
+        with mock.patch.object(monitor.subprocess, "Popen") as po:
+            self.assertTrue(monitor.ensure_running())
+        self.assertEqual(po.call_args[0][0][-1], "--monitor")
+
+
 class TestAutoClean(MonitorBase):
     def test_critical_without_auto_clean_only_notifies(self):
         self.run_check(free_gb=10)  # 2%
@@ -120,10 +185,12 @@ class TestAutoClean(MonitorBase):
 
 
 class TestSettings(MonitorBase):
-    def test_defaults_are_safe(self):
+    def test_defaults_notify_but_never_delete(self):
         s = monitor.load_settings()
-        self.assertFalse(s["monitor_enabled"])
-        self.assertFalse(s["auto_clean_junk"])
+        self.assertTrue(s["monitor_enabled"])      # low-space alerts are on out of the box
+        self.assertTrue(s["start_at_login"])       # ...and keep working with the app closed
+        self.assertTrue(s["watch_all_drives"])
+        self.assertFalse(s["auto_clean_junk"])     # but nothing is ever deleted unless the user opts in
         self.assertFalse(s["auto_empty_trash"])
 
     def test_validation(self):
@@ -133,8 +200,9 @@ class TestSettings(MonitorBase):
                 monitor.validate(bad)
 
     def test_save_and_reload(self):
-        with mock.patch.object(monitor, "set_login_item"):
+        with mock.patch.object(monitor, "set_login_item"), mock.patch.object(monitor, "ensure_running") as er:
             monitor.save_settings({"monitor_enabled": True, "trash_limit_gb": 12})
+        er.assert_called_once()
         s = monitor.load_settings()
         self.assertTrue(s["monitor_enabled"])
         self.assertEqual(s["trash_limit_gb"], 12)

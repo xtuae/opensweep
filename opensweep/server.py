@@ -265,8 +265,9 @@ def main(argv=None):
             pass
         return
 
-    # While the app is open, run the checks too (they do nothing unless enabled).
-    threading.Thread(target=monitor.run_forever, daemon=True).start()
+    # Keep the background low-space monitor installed and running (or check from here
+    # while the app is open, if the user turned background watching off).
+    threading.Thread(target=monitor.app_loop, daemon=True).start()
 
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     url = f"http://127.0.0.1:{server.server_address[1]}/"

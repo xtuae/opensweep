@@ -683,7 +683,7 @@ async function net(m){
 
 /* ------------------------------------------------------------ 09 auto care */
 async function care(m){
-  m.innerHTML=`${header("care","Auto care","Get a notification when your disk or Trash fills up, and let OpenSweep free space by itself when the disk is nearly full.")}<div id="out"><div class="prog"><div class="track ind"><i></i></div></div></div>`;
+  m.innerHTML=`${header("care","Auto care","OpenSweep tells you when a drive or the Trash fills up, even when the app is closed. You can also let it free space by itself when the disk is nearly full.")}<div id="out"><div class="prog"><div class="track ind"><i></i></div></div></div>`;
   let st;
   if(!SYS) await refreshGauge();
   try{ st=await api("/api/monitor"); }catch(e){ $("#out").innerHTML=`<div class="empty"><b>Couldn’t load settings.</b><span class="err">${esc(e.message)}</span></div>`; return; }
@@ -700,11 +700,13 @@ async function care(m){
       <div class="fig"><span class="badge">${ic("trash")}</span><div class="k">Trash</div><div class="v">${trash==null?"—":fmt(trash)}</div>
         ${trash==null?`<div class="s">${OSN==="mac"?"Needs Full Disk Access to measure":"Can’t read the Trash"}</div>`:`<div class="track ${trash>tl?"hi":""}"><i style="width:${Math.min(100,trash/tl*100)}%"></i></div><div class="s" style="margin-top:8px">alert above ${s.trash_limit_gb} GB</div>`}</div>
       <div class="fig"><span class="badge">${ic("care")}</span><div class="k">Watching</div><div class="v" style="font-family:var(--sans);font-size:20px">${s.monitor_enabled?"On":"Off"}</div>
-        <div class="s">${s.monitor_enabled?`every ${s.check_minutes} min${st.login_item?" · starts at login":" · while the app is open"}`:"turn it on below"}</div></div>
+        <div class="s">${s.monitor_enabled?`every ${s.check_minutes} min · ${s.start_at_login?(st.background?"running in the background":"starts at login"):"while the app is open"}`:"turn it on below"}</div></div>
     </div>
+    ${st.drives&&st.drives.length?`<section><div class="sec-h"><h2>Drives</h2><span class="sum">${st.drives.length} watched</span></div><table class="tbl"><tbody>${st.drives.map(x=>`<tr><td></td><td style="width:42px"><span class="badge sm ${x.level==="ok"?"mute":""}">${ic("space")}</span></td><td><span class="t">${esc(x.name)}</span><span class="p hide-sm" style="display:block;font-size:11.5px;color:var(--ink-3)">${esc(x.path)}</span></td><td style="width:34%"><div class="track thr"><i style="width:${100-x.free_percent}%;background:${x.level==="ok"?"var(--ink)":x.level==="low"?"var(--warn)":"var(--danger)"}"></i></div></td><td class="r"><span class="mono">${fmt(x.free)}</span> <span class="lvl ${x.level}">${x.level==="ok"?"fine":x.level==="low"?"low":"nearly full"}</span></td></tr>`).join("")}</tbody></table></section>`:""}
     <section><div class="sec-h"><h2>Watching</h2></div>
-      <label class="opt"><div><b>Watch disk and Trash in the background</b><span>Checks every <input class="num-in" type="number" data-k="check_minutes" min="5" max="1440" value="${s.check_minutes}"> minutes.</span></div><input type="checkbox" class="tg" data-k="monitor_enabled" ${s.monitor_enabled?"checked":""}></label>
-      <label class="opt sub"><div><b>Keep watching after a restart</b><span>Starts quietly at login, with no window. You’ll see it under Login items.</span></div><input type="checkbox" class="tg" data-k="start_at_login" ${s.start_at_login?"checked":""} ${s.monitor_enabled?"":"disabled"}></label></section>
+      <label class="opt"><div><b>Notify me when space runs low</b><span>Checks every <input class="num-in" type="number" data-k="check_minutes" min="5" max="1440" value="${s.check_minutes}"> minutes.</span></div><input type="checkbox" class="tg" data-k="monitor_enabled" ${s.monitor_enabled?"checked":""}></label>
+      <label class="opt sub"><div><b>Keep watching when OpenSweep is closed</b><span>A tiny background process with no window, started at login. It only reads free space; it never deletes anything unless you turn on cleaning below.</span></div><input type="checkbox" class="tg" data-k="start_at_login" ${s.start_at_login?"checked":""} ${s.monitor_enabled?"":"disabled"}></label>
+      <label class="opt sub"><div><b>Watch every drive</b><span>Also alert for other internal and external disks, not just the system disk. Other drives are never cleaned automatically.</span></div><input type="checkbox" class="tg" data-k="watch_all_drives" ${s.watch_all_drives?"checked":""} ${s.monitor_enabled?"":"disabled"}></label></section>
     <section><div class="sec-h"><h2>Notifications</h2><button class="btn line" id="test">${ic("care")} Send a test</button></div>
       <div class="opt"><div><b>Disk running low</b><span>Notify when free space drops below either limit. At most every 6 hours.</span></div>
         <div class="row"><span class="inl"><input class="num-in" type="number" data-k="low_disk_percent" min="1" max="50" value="${s.low_disk_percent}"> %</span><span class="inl">or <input class="num-in" type="number" data-k="low_disk_gb" min="1" max="500" value="${s.low_disk_gb}"> GB</span></div></div>

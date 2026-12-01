@@ -1,11 +1,13 @@
 """
 Background care: low-space notifications and optional automatic cleaning.
 
-* Notifies when the system drive is low on space or the Trash grows past a limit.
-* If the user turns it on, frees space automatically when the drive is nearly full:
-  first the safe junk categories (caches, logs, temp files), then, only if that
-  separate opt-in is also on, the Trash.
-* Everything is off by default. Notifications are rate-limited.
+* Notifies when a drive is low on space or the Trash grows past a limit.
+  This is on by default and keeps running after a restart (a small background
+  process started at login), so the user hears about it even with the app closed.
+* If the user turns it on, frees space automatically when the system drive is
+  nearly full: first the safe junk categories (caches, logs, temp files), then,
+  only if that separate opt-in is also on, the Trash. Cleaning is off by default.
+* Notifications are rate-limited. Only one monitor runs at a time (file lock).
 """
 
 from __future__ import annotations
@@ -24,8 +26,9 @@ from . import core
 GB = 1024 ** 3
 
 DEFAULTS = {
-    "monitor_enabled": False,     # run checks in the background
-    "start_at_login": False,      # also run the checks after a restart
+    "monitor_enabled": True,      # notify about low space (notifications only)
+    "start_at_login": True,       # keep watching with the app closed and after a restart
+    "watch_all_drives": True,     # also watch other internal/external drives, not just the system one
     "low_disk_percent": 10,       # notify when free space falls below this %
     "low_disk_gb": 10,            # ...or below this many GB
     "trash_limit_gb": 5,          # notify when the Trash is bigger than this
@@ -114,6 +117,9 @@ def save_settings(update: dict) -> dict:
         set_login_item(s["monitor_enabled"] and s["start_at_login"])
     except Exception as e:  # login item problems shouldn't lose the settings
         add_event("error", f"Couldn't update start-at-login: {e}")
+    if wants_background(s):
+        _release()
+        ensure_running()
     return s
 
 
@@ -149,6 +155,69 @@ def disk() -> dict:
     return {"total": du.total, "free": du.free, "used": du.used}
 
 
+def _other_mounts() -> list[tuple[str, str]]:
+    """(path, name) of other writable local drives: internal and external disks, not network shares."""
+    out = []
+    if core.OS == "windows":
+        try:
+            import ctypes
+            k32 = ctypes.windll.kernel32
+            mask = k32.GetLogicalDrives()
+            sysd = os.environ.get("SystemDrive", "C:").upper()
+            for i in range(26):
+                if mask >> i & 1:
+                    letter = f"{chr(65 + i)}:"
+                    # 3 = DRIVE_FIXED (internal or external hard disk / SSD); skips USB sticks, CDs, network
+                    if letter != sysd and k32.GetDriveTypeW(letter + "\\") == 3:
+                        out.append((letter + "\\", letter))
+        except Exception:
+            pass
+    elif core.OS == "mac":
+        try:
+            r = subprocess.run(["mount"], capture_output=True, text=True, timeout=10).stdout
+        except Exception:
+            return out
+        for line in r.splitlines():
+            if " on /Volumes/" not in line or "(" not in line:
+                continue
+            path = line.split(" on ", 1)[1].rsplit(" (", 1)[0]
+            flags = line.rsplit(" (", 1)[1]
+            if "local" in flags and "read-only" not in flags and "nobrowse" not in flags:
+                out.append((path, os.path.basename(path)))
+    else:
+        try:
+            for line in Path("/proc/mounts").read_text().splitlines():
+                dev, path, fs, opts = line.split()[:4]
+                if dev.startswith("/dev/") and path.startswith(("/media/", "/mnt/", "/run/media/", "/home")) \
+                        and "ro" not in opts.split(",") and fs not in ("squashfs", "iso9660"):
+                    out.append((path.replace("\\040", " "), os.path.basename(path) or path))
+        except OSError:
+            pass
+    return out
+
+
+def system_name() -> str:
+    if core.OS == "windows":
+        return os.environ.get("SystemDrive", "C:")
+    return "Your Mac’s disk" if core.OS == "mac" else "Your system disk"
+
+
+def drives(all_drives: bool = True) -> list[dict]:
+    """System drive first, then (optionally) other drives. Drives smaller than 8 GB (installers, sticks) are skipped."""
+    d = dict(disk(), path=system_drive(), name=system_name(), system=True)
+    res, seen = [d], {(d["total"], d["free"])}
+    for path, name in (_other_mounts() if all_drives else []):
+        try:
+            du = shutil.disk_usage(path)
+        except OSError:
+            continue
+        if du.total < 8 * GB or (du.total, du.free) in seen:  # same APFS container shows up twice
+            continue
+        seen.add((du.total, du.free))
+        res.append({"path": path, "name": name, "total": du.total, "free": du.free, "used": du.used, "system": False})
+    return res
+
+
 def trash_size() -> int | None:
     """Bytes in the Trash / Recycle Bin, or None if it can't be read (e.g. no Full Disk Access)."""
     try:
@@ -164,10 +233,15 @@ def trash_size() -> int | None:
 
 
 def status() -> dict:
-    s, d, t = load_settings(), disk(), trash_size()
-    free_pct = 100 * d["free"] / d["total"] if d["total"] else 100
-    return {"settings": s, "disk": d, "free_percent": round(free_pct, 1), "trash": t,
-            "level": level(d, s), "events": load_state()["events"][:15], "login_item": login_item_installed()}
+    s, t = load_settings(), trash_size()
+    ds = drives(s["watch_all_drives"])
+    for x in ds:
+        x["level"] = level(x, s)
+        x["free_percent"] = round(100 * x["free"] / x["total"], 1) if x["total"] else 100
+    d = ds[0]
+    return {"settings": s, "disk": {k: d[k] for k in ("total", "free", "used")}, "free_percent": d["free_percent"],
+            "drives": ds, "trash": t, "level": d["level"], "events": load_state()["events"][:15],
+            "login_item": login_item_installed(), "background": is_running()}
 
 
 def level(d: dict, s: dict) -> str:
@@ -239,11 +313,13 @@ def auto_clean(include_trash: bool, scan=None, clean=None) -> int:
 
 
 def check_once(now: float | None = None, measure_disk=None, measure_trash=None, notifier=None,
-               cleaner=None, settings: dict | None = None) -> dict:
+               cleaner=None, settings: dict | None = None, measure_others=None) -> dict:
     """Run one check. All side-effect functions are injectable for testing."""
     now = now or time.time()
     s = settings or load_settings()
     measure_disk = measure_disk or disk
+    if measure_others is None:
+        measure_others = (lambda: drives(True)[1:]) if s["watch_all_drives"] else (lambda: [])
     measure_trash = measure_trash or trash_size
     notifier = notifier or notify
     cleaner = cleaner or auto_clean
@@ -251,12 +327,12 @@ def check_once(now: float | None = None, measure_disk=None, measure_trash=None, 
     done = []
 
     def due(kind):
-        return now - st["last_notified"].get(kind, 0) >= NOTIFY_EVERY[kind]
+        return now - st["last_notified"].get(kind, 0) >= NOTIFY_EVERY[kind.split(":")[0]]
 
     def send(kind, title, body):
         notifier(title, body)
         st["last_notified"][kind] = now
-        add_event(kind, body, st)
+        add_event(kind.split(":")[0], body, st)
         done.append(kind)
 
     d = measure_disk()
@@ -280,26 +356,150 @@ def check_once(now: float | None = None, measure_disk=None, measure_trash=None, 
     elif lvl == "low" and due("low"):
         send("low", "Your disk is running low", f"{_gb(d['free'])} free. A Smart Scan in OpenSweep can free some space.")
 
+    others = []
+    try:
+        others = measure_others()
+    except Exception:
+        pass
+    for o in others:  # other drives: alerts only, never cleaned automatically
+        ol, key = level(o, s), o["path"]
+        if ol == "critical" and due(f"critical:{key}"):
+            send(f"critical:{key}", f"{o['name']} is nearly full", f"Only {_gb(o['free'])} left on {o['name']}.")
+        elif ol == "low" and due(f"low:{key}"):
+            send(f"low:{key}", f"{o['name']} is running low", f"{_gb(o['free'])} free on {o['name']}.")
+
     t = measure_trash()
     if t is not None and t > s["trash_limit_gb"] * GB and due("trash"):
         send("trash", "Your Trash is getting big", f"The Trash holds {_gb(t)}. Empty it to get that space back.")
 
     st["last_check"] = now
     _write("monitor-state.json", st)
-    return {"level": lvl, "actions": done, "free": d["free"], "trash": t}
+    return {"level": lvl, "actions": done, "free": d["free"], "trash": t,
+            "others": [{"name": o["name"], "free": o["free"], "level": level(o, s)} for o in others]}
+
+
+def wants_background(s: dict) -> bool:
+    return s["monitor_enabled"] and s["start_at_login"]
+
+
+_held = None  # open lock file while this process is the active monitor
+
+
+def _lock_file(f) -> bool:
+    try:
+        if core.OS == "windows":
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except OSError:
+        return False
+
+
+def _acquire() -> bool:
+    global _held
+    if _held:
+        return True
+    f = open(config_dir() / "monitor.lock", "a+")
+    if _lock_file(f):
+        _held = f
+        return True
+    f.close()
+    return False
+
+
+def _release() -> None:
+    global _held
+    if _held:
+        _held.close()  # closing the file drops the lock
+        _held = None
+
+
+def is_running() -> bool:
+    """True if some process (this one or another) is currently the active monitor."""
+    if _held:
+        return True
+    with open(config_dir() / "monitor.lock", "a+") as f:
+        if _lock_file(f):
+            if core.OS == "windows":
+                import msvcrt
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+            return False
+    return True
+
+
+def _check_logged(s: dict) -> None:
+    try:
+        check_once(settings=s)
+    except Exception as e:
+        add_event("error", f"Check failed: {e}")
 
 
 def run_forever(stop: threading.Event | None = None) -> None:
-    """Loop used by `--monitor` and by the app while it is open."""
+    """`--monitor`: the background process started at login. Exits if another monitor is running
+    or once the user turns background watching off."""
     stop = stop or threading.Event()
+    if not _acquire():
+        return
+    last = 0.0
+    try:
+        while not stop.is_set():
+            s = load_settings()  # re-read every minute so settings changes apply quickly
+            if not wants_background(s):
+                return
+            if time.time() - last >= s["check_minutes"] * 60:
+                last = time.time()
+                _check_logged(s)
+            stop.wait(60)
+    finally:
+        _release()
+
+
+def ensure_running() -> bool:
+    """Start the background monitor now (detached) if settings want it and none is running."""
+    if not wants_background(load_settings()) or is_running():
+        return False
+    kw = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "close_fds": True}
+    if core.OS == "windows":
+        kw["creationflags"] = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+    else:
+        kw["start_new_session"] = True
+    try:
+        subprocess.Popen(_command(), **kw)
+        return True
+    except OSError as e:
+        add_event("error", f"Couldn't start background watching: {e}")
+        return False
+
+
+def app_loop(stop: threading.Event | None = None) -> None:
+    """Runs inside the app while it is open. Makes sure the login item points at this copy of
+    the app and the background monitor is running; if background watching is off but
+    monitoring is on, does the checks itself while the app is open."""
+    stop = stop or threading.Event()
+    try:
+        s = load_settings()
+        if login_item_installed() != wants_background(s) or wants_background(s):
+            set_login_item(wants_background(s))  # also refreshes the path if the app was moved
+    except Exception as e:
+        add_event("error", f"Couldn't update start-at-login: {e}")
+    last = 0.0
     while not stop.is_set():
         s = load_settings()
-        if s["monitor_enabled"]:
-            try:
-                check_once(settings=s)
-            except Exception as e:
-                add_event("error", f"Check failed: {e}")
-        stop.wait(s["check_minutes"] * 60 if s["monitor_enabled"] else 300)
+        if wants_background(s):
+            _release()
+            ensure_running()
+        elif s["monitor_enabled"] and _acquire():
+            if time.time() - last >= s["check_minutes"] * 60:
+                last = time.time()
+                _check_logged(s)
+        else:
+            _release()
+        stop.wait(60)
 
 
 # --------------------------------------------------------------------------- #
@@ -340,10 +540,11 @@ def set_login_item(on: bool) -> None:
         import plistlib
         p = _login_path()
         if on:
-            p.parent.mkdir(parents=True, exist_ok=True)
-            with open(p, "wb") as f:
-                plistlib.dump({"Label": LOGIN_ID, "ProgramArguments": cmd, "RunAtLoad": True,
-                               "ProcessType": "Background", "LowPriorityIO": True}, f)
+            data = plistlib.dumps({"Label": LOGIN_ID, "ProgramArguments": cmd, "RunAtLoad": True,
+                                   "ProcessType": "Background", "LowPriorityIO": True})
+            if not p.exists() or p.read_bytes() != data:  # rewrite only when it changed
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(data)
         elif p.exists():
             core.run(["launchctl", "unload", str(p)])
             p.unlink()
