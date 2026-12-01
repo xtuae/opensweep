@@ -87,7 +87,7 @@ RESULTS = {
 }
 SYSTEM = {"os": "mac", "os_pretty": "macOS 26.1", "hostname": "MacBook-Pro", "cpu_count": 10, "arch": "arm64",
           "disk": {"total": 494 * GB, "used": 371 * GB, "free": 123 * GB}, "memory": {"total": 16 * GB, "used": 9.4 * GB},
-          "load": 2.1, "home": H, "version": "1.0.0"}
+          "load": 2.1, "home": H, "version": "1.1.0"}
 NETINFO = {"local_ip": "192.168.1.24", "hostname": "MacBook-Pro",
            "wifi": {"ssid": "Home Wi-Fi", "signal": -52, "noise": -94, "rate": 1200, "band": "5GHz", "channel": 44, "interface": "en0"}, "tips": []}
 
