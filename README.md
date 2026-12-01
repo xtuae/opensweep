@@ -38,6 +38,20 @@ read in an afternoon.
   GitHub for the latest release (automatic updates; turn it off on the Auto care page).
   Updates are checked against the release's published SHA-256 checksum before they're installed.
 
+## Download
+
+Get the latest app from [Releases](https://github.com/xtuae/opensweep/releases/latest) and check it against `SHA256SUMS.txt`.
+
+**First launch on macOS:** OpenSweep isn't notarized by Apple yet, so macOS shows *"OpenSweep" Not Opened*.
+Click **Done**, open **System Settings › Privacy & Security**, scroll to *"OpenSweep" was blocked* and click
+**Open Anyway**. You only do this once; updates install without asking. Or, in Terminal:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/OpenSweep.app
+```
+
+**Windows:** in the SmartScreen prompt choose **More info › Run anyway**.
+
 ## Run it
 
 Requires Python 3.9+ (preinstalled on most Linux and macOS systems; on Windows get it from python.org).

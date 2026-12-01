@@ -366,8 +366,10 @@ footer{padding:56px 0 64px}
       <td><a class="btn line" href="#source">Run from source</a></td></tr>
   </table>
   <div class="cols">
-    <div class="code"><h3>First launch on a Mac</h3><p>The app isn’t code-signed yet, so macOS asks once. Right-click <span class="mono">OpenSweep.app</span>, choose Open, then Open again.</p>
-      <pre><span class="c"># optional: verify your download</span>
+    <div class="code"><h3>First launch on a Mac</h3><p>OpenSweep isn’t notarized by Apple yet, so the first time macOS says <em>“OpenSweep” Not Opened</em>. Click <b>Done</b>, open <b>System Settings › Privacy &amp; Security</b>, scroll to <em>“OpenSweep” was blocked</em> and click <b>Open Anyway</b>. You only do this once; updates install without asking.</p>
+      <pre><span class="c"># or, in Terminal, after moving it to Applications</span>
+xattr -dr com.apple.quarantine /Applications/OpenSweep.app
+<span class="c"># optional: verify your download</span>
 shasum -a 256 -c SHA256SUMS.txt</pre></div>
     <div class="code" id="source"><h3>Run from source, on any system</h3><p>Needs Python 3.9 or newer. Nothing else to install.</p>
       <pre>git clone https://github.com/xtuae/opensweep
