@@ -38,6 +38,7 @@ DEFAULTS = {
     "check_minutes": 30,
     "auto_update": True,          # download and install new versions from GitHub Releases
     "menubar_icon": True,         # quick-view icon in the menu bar (macOS) / system tray
+    "update_notify": True,        # notification when a new version of OpenSweep is out
 }
 LIMITS = {
     "low_disk_percent": (1, 50), "low_disk_gb": (1, 500), "trash_limit_gb": (1, 500),
@@ -272,7 +273,7 @@ _mac_delegate = None
 last_error = None
 
 
-def _mac_native_notify(title: str, body: str) -> bool | None:
+def _mac_native_notify(title: str, body: str, page: str = "") -> bool | None:
     """Post a notification as OpenSweep itself (its name and icon, opens OpenSweep when
     clicked). Returns None when that isn't possible here, e.g. when running from source."""
     if not getattr(sys, "frozen", False):
@@ -315,7 +316,7 @@ def _mac_native_notify(title: str, body: str) -> bool | None:
         last_error = str(e.localizedDescription()) if e is not None else "Notifications are turned off for OpenSweep"
         # Builds without an Apple Developer ID can't use the modern API; the older one
         # still posts as OpenSweep (its name and icon), with no permission prompt.
-        return _mac_legacy_notify(title, body)
+        return _mac_legacy_notify(title, body, page)
     content = UN.UNMutableNotificationContent.alloc().init()
     content.setTitle_(title)
     content.setBody_(body)
@@ -326,15 +327,35 @@ def _mac_native_notify(title: str, body: str) -> bool | None:
     return bool(res.get("sent"))
 
 
-def _mac_legacy_notify(title: str, body: str) -> bool:
+_legacy_delegate = None
+
+
+def _mac_legacy_notify(title: str, body: str, page: str = "") -> bool:
     try:
-        from Foundation import NSUserNotification, NSUserNotificationCenter
+        from Foundation import NSObject, NSUserNotification, NSUserNotificationCenter
         center = NSUserNotificationCenter.defaultUserNotificationCenter()
         if center is None:
             return False
+        global _legacy_delegate
+        if _legacy_delegate is None:
+            class _Clicks(NSObject):
+                def userNotificationCenter_shouldPresentNotification_(self, c, n):
+                    return True  # show it even while OpenSweep is the active app
+
+                def userNotificationCenter_didActivateNotification_(self, c, n):
+                    info = n.userInfo() or {}
+                    try:
+                        from . import menubar
+                        threading.Thread(target=menubar.open_app, args=(str(info.get("page", "")),), daemon=True).start()
+                    except Exception:
+                        pass
+            _legacy_delegate = _Clicks.alloc().init()
+            center.setDelegate_(_legacy_delegate)
         n = NSUserNotification.alloc().init()
         n.setTitle_(title)
         n.setInformativeText_(body)
+        if page:
+            n.setUserInfo_({"page": page})
         n.setSoundName_("NSUserNotificationDefaultSoundName")
         center.deliverNotification_(n)
         return True
@@ -357,10 +378,11 @@ def request_notification_permission() -> None:
         pass
 
 
-def notify(title: str, body: str) -> bool:
+def notify(title: str, body: str, page: str = "") -> bool:
+    """Show a system notification. On macOS, clicking it opens OpenSweep (at `page`)."""
     try:
         if core.OS == "mac":
-            native = _mac_native_notify(title, body)
+            native = _mac_native_notify(title, body, page)
             if native is not None:  # the packaged app: never fall back to a script's icon
                 return native
             # Running from source: there's no app bundle to send as, so use AppleScript.
@@ -536,6 +558,56 @@ def is_running() -> bool:
     return True
 
 
+UPDATE_EVERY = 24 * 3600
+
+
+def check_updates(now: float | None = None, settings: dict | None = None, latest=None, prepare=None,
+                  notifier=None, frozen=None) -> str | None:
+    """Once a day: if a newer OpenSweep is out, get it ready (packaged apps with automatic
+    updates on) and send one notification for that version. Returns the version notified."""
+    from . import updater
+    now = now or time.time()
+    s = settings or load_settings()
+    if not s.get("update_notify", True):
+        return None
+    st = load_state()
+    if now - st.get("update_checked", 0) < UPDATE_EVERY:
+        return None
+    st["update_checked"] = now
+    _write("monitor-state.json", st)
+    v = (latest or updater.latest_version)()
+    if not updater.newer(v, core.VERSION) or st.get("update_notified") == v:
+        return None
+    is_frozen = updater.frozen() if frozen is None else frozen
+    ready = False
+    if is_frozen and s.get("auto_update", True):
+        try:
+            (prepare or updater.prepare)(v)
+            ready = True
+        except Exception as e:
+            add_event("error", f"Couldn't download {v}: {e}")
+    nice = v.lstrip("v")
+    if ready:
+        title, body = f"OpenSweep {nice} is ready", "Downloaded and checked. Click to open OpenSweep and install it."
+    elif is_frozen:
+        title, body = f"OpenSweep {nice} is available", "Click to open OpenSweep and update."
+    else:
+        title, body = f"OpenSweep {nice} is available", "You're running from source: update with git pull."
+    (notifier or notify)(title, body, "about")
+    st = load_state()
+    st["update_notified"] = v
+    add_event("update", f"{title}. {body}", st)
+    _write("monitor-state.json", st)
+    return v
+
+
+def _updates_logged(s: dict) -> None:
+    try:
+        check_updates(settings=s)
+    except Exception as e:  # offline, GitHub unreachable…: try again tomorrow
+        add_event("error", f"Update check failed: {e}")
+
+
 def _check_logged(s: dict) -> None:
     try:
         check_once(settings=s)
@@ -561,6 +633,7 @@ def run_forever(stop: threading.Event | None = None) -> None:
             if time.time() - last >= s["check_minutes"] * 60:
                 last = time.time()
                 _check_logged(s)
+            _updates_logged(s)  # does nothing until a day has passed since the last check
             stop.wait(60)
     finally:
         _release()
@@ -617,6 +690,7 @@ def app_loop(stop: threading.Event | None = None) -> None:
             if time.time() - last >= s["check_minutes"] * 60:
                 last = time.time()
                 _check_logged(s)
+            _updates_logged(s)
         else:
             _release()
         stop.wait(60)

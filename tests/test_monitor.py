@@ -192,6 +192,55 @@ class TestAutoClean(MonitorBase):
         self.assertEqual(set(got), {"user_cache", "trash"})
 
 
+class TestUpdateNotice(MonitorBase):
+    def run_upd(self, latest="v99.0.0", now=1_000_000.0, frozen=True, prepared=None, **settings):
+        sent, prep = [], prepared if prepared is not None else []
+        r = monitor.check_updates(now=now, settings=self.settings(**settings), latest=lambda: latest,
+                                  prepare=lambda v: prep.append(v), notifier=lambda t, b, p="": sent.append((t, b, p)),
+                                  frozen=frozen)
+        return r, sent, prep
+
+    def test_new_version_is_prepared_and_notified_once(self):
+        r, sent, prep = self.run_upd()
+        self.assertEqual(r, "v99.0.0")
+        self.assertEqual(prep, ["v99.0.0"])
+        self.assertEqual(sent[0][0], "OpenSweep 99.0.0 is ready")
+        self.assertEqual(sent[0][2], "about")  # clicking opens OpenSweep
+        r, sent, _ = self.run_upd(now=1_000_000 + 2 * 86400)
+        self.assertIsNone(r)  # same version: no second notification
+        self.assertEqual(sent, [])
+
+    def test_only_once_a_day(self):
+        self.run_upd(latest="v" + monitor.core.VERSION)
+        r, sent, _ = self.run_upd(now=1_000_000 + 3600)  # a newer one appeared, but it's been an hour
+        self.assertIsNone(r)
+        r, sent, _ = self.run_upd(now=1_000_000 + 86400 + 1)
+        self.assertEqual(r, "v99.0.0")
+
+    def test_up_to_date_is_quiet(self):
+        r, sent, prep = self.run_upd(latest="v" + monitor.core.VERSION)
+        self.assertIsNone(r)
+        self.assertEqual((sent, prep), ([], []))
+
+    def test_auto_update_off_still_tells_you(self):
+        r, sent, prep = self.run_upd(auto_update=False)
+        self.assertEqual(prep, [])
+        self.assertEqual(sent[0][0], "OpenSweep 99.0.0 is available")
+
+    def test_turned_off(self):
+        r, sent, _ = self.run_upd(update_notify=False)
+        self.assertIsNone(r)
+        self.assertEqual(sent, [])
+
+    def test_download_failure_still_notifies(self):
+        sent = []
+        def bad(v):
+            raise OSError("offline")
+        monitor.check_updates(now=5.0e6, settings=self.settings(), latest=lambda: "v99.0.0", prepare=bad,
+                              notifier=lambda t, b, p="": sent.append(t), frozen=True)
+        self.assertEqual(sent, ["OpenSweep 99.0.0 is available"])
+
+
 class TestSettings(MonitorBase):
     def test_defaults_notify_but_never_delete(self):
         s = monitor.load_settings()
