@@ -87,7 +87,7 @@ RESULTS = {
 }
 SYSTEM = {"os": "mac", "os_pretty": "macOS 26.1", "hostname": "MacBook-Pro", "cpu_count": 10, "arch": "arm64",
           "disk": {"total": 494 * GB, "used": 371 * GB, "free": 123 * GB}, "memory": {"total": 16 * GB, "used": 9.4 * GB},
-          "load": 2.1, "home": H, "version": "1.1.0"}
+          "load": 2.1, "home": H, "version": "1.2.0"}
 LOCATIONS = [{"id": "home", "name": "Home folder", "path": H, "kind": "home", "total": 494 * GB, "free": 123 * GB},
              {"id": "/system/volumes/data", "name": "Macintosh HD", "path": "/System/Volumes/Data", "kind": "system", "total": 494 * GB, "free": 123 * GB},
              {"id": "/volumes/archive", "name": "Archive SSD", "path": "/Volumes/Archive SSD", "kind": "drive", "total": 2000 * GB, "free": 1310 * GB},
