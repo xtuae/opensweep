@@ -262,7 +262,7 @@ footer{padding:56px 0 64px}
 <body>
 
 <header><div class="wrap bar">
-  <a class="mark" href="#top"><b>OpenSweep</b><span>v1.3.3</span></a>
+  <a class="mark" href="#top"><b>OpenSweep</b><span>v1.4.0</span></a>
   <nav style="margin-right:4px"><a href="#features">Features</a><a href="#safety">Safety</a><a href="#network">Network</a><a href="#tv">Android TV</a><a href="https://github.com/xtuae/opensweep">Source</a></nav>
   <a class="star " href="https://github.com/xtuae/opensweep" aria-label="Star OpenSweep on GitHub"><svg class="ico gh-mark" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" stroke="none" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span class="lbl">Star</span><span class="cnt" data-stars><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg><b>—</b></span></a>
   <a class="btn hot" href="#download">Download</a>
@@ -303,10 +303,10 @@ footer{padding:56px 0 64px}
     <h2>Ten tools, one honest window.</h2>
     <p>Everything a paid cleaner does that’s actually worth doing — and nothing that isn’t.</p></div></div>
 
-  <div class="feat"><div class="num">New in 1.3</div><div class="feat-body">
-    <div><h3>Health, protection, and a quick look from the menu bar.</h3>
-      <p>OpenSweep 1.3 tells you what needs doing, checks for adware, and keeps an eye on things from the menu bar.</p>
-      <ul><li>Health summary: plain recommendations for low space, junk, old installers and apps you never open</li><li>Protection: system protection status, plus a check of startup items, browser extensions, proxy and hosts file for adware and hijackers</li><li>Menu bar quick view: every drive, memory, CPU, network speed and health, one click away</li><li>Every drive, its own window, and automatic updates (from 1.2)</li></ul></div>
+  <div class="feat"><div class="num">New in 1.4</div><div class="feat-body">
+    <div><h3>Memory that doesn’t freeze your computer.</h3>
+      <p>OpenSweep 1.4 watches memory as well as disk space, and warns you before your computer runs out.</p>
+      <ul><li>Memory page: pressure, swap, CPU temperature and the apps using the most memory</li><li>Free up memory quits the apps you choose, normally, so they can save first</li><li>A memory guard warns before memory runs out, and when the disk is too full for swap</li><li>Menu bar quick view with memory, CPU temperature and a Free up memory button</li></ul></div>
     <div class="frame"><img src="img/menubar.jpg" width="1600" height="1025" alt="The OpenSweep quick view open from the menu bar, showing free space on two drives, memory, CPU, Trash, network speed and a recommendation" loading="lazy"></div></div></div>
 
   <div class="feat"><div class="num">01 / Smart Scan</div><div class="feat-body">
@@ -462,7 +462,8 @@ python3 run.py</pre></div>
   <div class="sec-head"><div class="n">06 — Questions</div><div><h2>Asked often.</h2></div></div>
   <div class="faq">
     <details><summary>Is it really free? What’s the catch?</summary><p>There isn’t one. OpenSweep is MIT-licensed open source. There’s no paid tier, no feature held back, no data collected and nothing bundled in the installer.</p></details>
-    <details><summary>Why doesn’t it have a RAM booster or a “speed up” button?</summary><p>Because they don’t work. Modern operating systems manage memory better than any one-click booster; forcing memory free usually makes the next app launch slower. OpenSweep only includes tools that do what they say.</p></details>
+    <details><summary>Does it have a RAM booster?</summary><p>Not a fake one. A one-click “booster” that just forces memory free usually makes the next app launch slower. Instead, the Memory page shows real memory pressure and which apps are using memory, and <b>Free up memory</b> quits the ones you choose, normally, so they can save first. That’s what actually frees memory. On a Mac you can also clear the memory cache with macOS’s own tool (it asks for your password); OpenSweep tells you plainly that this only helps for a moment.</p></details>
+    <details><summary>Why does my computer freeze or restart when memory runs out?</summary><p>When memory is full, the system moves some of it to the startup disk (swap). If that disk is nearly full too, swap can’t grow and everything stalls until the computer restarts. OpenSweep’s memory guard warns you before that happens, and when your disk is too full for swap. Keeping 15–20 GB free on the startup disk is the real fix.</p></details>
     <details><summary>Can it delete something important by accident?</summary><p>Junk cleaning only removes items inside known cache, log and temp folders, and every path is re-checked before deletion. Your own files — large files, duplicates, folders, apps — go to the Trash, where you can restore them. These rules are covered by automated tests that run on every change.</p></details>
     <details><summary>Why does macOS or Windows warn me when I first open it?</summary><p>Apple and Microsoft only trust apps signed with a paid developer certificate, and OpenSweep isn’t signed yet. The warning is about the missing signature, not about anything the app does. On a Mac it takes three clicks, once: see <a href="#mac-first-run">opening OpenSweep on a Mac</a>. On Windows choose More info › Run anyway. You can also check the download against <span class="mono">SHA256SUMS.txt</span>, or run it straight from the source code.</p></details>
     <details><summary>Does it send anything over the internet?</summary><p>Nothing about you. The interface runs on your own computer at 127.0.0.1 and isn’t reachable from your network. It connects out only for the speed test and DNS comparison when you press those buttons, and once a day to ask GitHub whether a new version exists. You can turn the update check off on the Auto care page.</p></details>
@@ -474,7 +475,7 @@ python3 run.py</pre></div>
 </main>
 
 <footer><div class="wrap foot">
-  <div><div class="co">Xtreme Technologies</div><div class="fine">OpenSweep v1.3.3 · MIT licence<br>© 2026 Xtreme Technologies</div>
+  <div><div class="co">Xtreme Technologies</div><div class="fine">OpenSweep v1.4.0 · MIT licence<br>© 2026 Xtreme Technologies</div>
     <div class="theme" id="theme"><button data-t="auto">Auto</button><button data-t="light">Light</button><button data-t="dark">Dark</button></div></div>
   <div><h4>Product</h4><a href="#features">Features</a><a href="#safety">Safety</a><a href="#network">Network</a><a href="#tv">Android TV</a><a href="#download">Download</a></div>
   <div><h4>Project</h4><a href="https://github.com/xtuae/opensweep">Source code</a><a href="https://github.com/xtuae/opensweep/releases">Releases</a><a href="https://github.com/xtuae/opensweep/issues">Report a problem</a><a href="https://github.com/xtuae/opensweep/blob/main/LICENSE">Licence</a></div>
