@@ -988,13 +988,18 @@ async function memoryApps(m){
     if(!await ask(`<h3>Clear the memory cache?</h3><p>macOS will ask for your Mac password, then clear memory it’s holding as cache. It frees memory straight away, but the system refills the cache as you work, so it helps for a moment. Quitting apps you don’t need is what keeps memory free.</p>`,"Clear cache")) return;
     const r=await runJob("/api/memory/clear_cache",{},$("#out")); if(!r){ setTimeout(()=>memory($("#page")),2500); return; }
     const [pl]=PRESS[r.after.pressure]||PRESS.normal;
-    $("#out").innerHTML=`<div class="result"><p class="kicker">Cache cleared</p><div class="big">${big(r.freed)}</div><p class="lede" style="margin:14px 0 0">freed. Memory pressure is now <b>${pl.toLowerCase()}</b>.</p></div>`;
+    $("#out").innerHTML=`<div class="result"><p class="kicker">Cache cleared</p><div class="big">${big(r.freed)}</div><p class="lede" style="margin:14px 0 0">more memory available right now (${fmt(r.available_before)} → ${fmt(r.available_after)}). Memory pressure is <b>${pl.toLowerCase()}</b>.</p></div>`;
     setTimeout(()=>memory($("#page")),4000); });
   $("#free").onclick=async()=>{ const s=sel(); const bg=s.filter(a=>!a.app);
     if(!await ask(`<h3>Quit ${s.length===1?esc(s[0].name):s.length+" apps"}?</h3><p>${s.map(a=>esc(a.name)).join(", ")}.</p><p>Apps are asked to quit normally, so they can save your work first.${bg.length?` <b>${bg.map(a=>esc(a.name)).join(", ")}</b> ${bg.length===1?"has":"have"} no window, so ${bg.length===1?"it is":"they are"} stopped directly and unsaved work in ${bg.length===1?"it":"them"} may be lost.`:""}</p>`,"Quit and free memory",true)) return;
     const r=await runJob("/api/memory/quit",{ids:s.map(a=>a.id)},$("#out")); if(!r) return;
     const [pl]=PRESS[r.after.pressure]||PRESS.normal;
-    $("#out").innerHTML=`<div class="result"><p class="kicker">Freed</p><div class="big">${big(r.freed)}</div><p class="lede" style="margin:14px 0 0">Quit ${esc(r.quit.join(", "))||"nothing"}. Memory pressure is now <b>${pl.toLowerCase()}</b>.${r.refused.length?" Some items were skipped because they had changed or are protected.":""}</p></div>`;
+    const lines=[];
+    if(r.quit.length) lines.push(`Quit ${esc(r.quit.join(", "))}.`);
+    if(r.still_open.length) lines.push(`<b>Still open:</b> ${esc(r.still_open.join(", "))}. ${r.still_open.length===1?"It may be":"They may be"} asking whether to save. Answer in ${r.still_open.length===1?"that app":"those apps"}, then refresh.`);
+    if(r.needs_permission.length) lines.push(`<b>Not allowed:</b> macOS didn’t let OpenSweep quit ${esc(r.needs_permission.join(", "))}. Allow it in System Settings › Privacy & Security › Automation, or quit ${r.needs_permission.length===1?"it":"them"} yourself.`);
+    if(r.refused.length) lines.push("Some items were skipped because they had changed or are protected.");
+    $("#out").innerHTML=`<div class="result"><p class="kicker">${r.quit.length?"Freed":"Nothing quit yet"}</p><div class="big">${big(r.freed)}</div><p class="lede" style="margin:14px 0 0">${lines.join(" ")} Memory pressure is now <b>${pl.toLowerCase()}</b>.</p></div>`;
     setTimeout(()=>memory($("#page")),4000);
   };
 }

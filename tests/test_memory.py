@@ -65,14 +65,33 @@ class TestApps(Base):
     def test_quit_checks_pid_still_same_program(self):
         self.apps()
         with mock.patch.object(memory, "status", return_value={"used": 5 * GB, "pressure": "normal"}), \
-                mock.patch.object(memory, "_still_same", return_value=False), mock.patch.object(memory.os, "kill") as kill:
+                mock.patch.object(memory, "_alive", return_value=False), mock.patch.object(memory.os, "kill") as kill:
             memory.quit_apps(["proc:200"], wait=0)
         kill.assert_not_called()  # pid was reused by something else: leave it alone
         with mock.patch.object(memory, "status", return_value={"used": 5 * GB, "pressure": "normal"}), \
-                mock.patch.object(memory, "_still_same", return_value=True), mock.patch.object(memory.os, "kill") as kill:
+                mock.patch.object(memory, "_alive", side_effect=[True, False, False]), mock.patch.object(memory.os, "kill") as kill:
             r = memory.quit_apps(["proc:200"], wait=0)
         kill.assert_called_once()
         self.assertEqual(r["quit"], ["python3.11"])
+
+    def test_app_that_stays_open_is_reported(self):
+        self.apps()
+        with mock.patch.object(memory, "status", return_value={"used": 5 * GB, "pressure": "normal"}), \
+                mock.patch.object(memory, "_alive", return_value=True), mock.patch.object(memory.os, "kill"):
+            r = memory.quit_apps(["proc:200"], wait=0)
+        self.assertEqual(r["quit"], [])
+        self.assertEqual(r["still_open"], ["python3.11"])
+
+    def test_save_dialog_timeout_does_not_fail_the_job(self):
+        self.apps()
+        app_id = "/Applications/Example Browser.app"
+        with mock.patch.object(memory, "status", return_value={"used": 5 * GB, "pressure": "normal"}), \
+                mock.patch.object(memory, "_alive", return_value=True), \
+                mock.patch("plistlib.load", return_value={"CFBundleIdentifier": "com.example.browser"}), \
+                mock.patch("builtins.open", mock.mock_open(read_data=b"")), \
+                mock.patch.object(memory.subprocess, "run", side_effect=memory.subprocess.TimeoutExpired("osascript", 20)):
+            r = memory.quit_apps([app_id], wait=0)
+        self.assertEqual(r["still_open"], ["Example Browser"])
 
     def test_mem_values(self):
         self.assertEqual(memory._mem_value("862M"), 862 * 1024 ** 2)
@@ -92,8 +111,9 @@ class TestClearCache(Base):
                 memory.clear_cache()
 
     def test_uses_macos_password_prompt_and_reports_freed(self):
-        st = iter([{"used": 6 * GB, "pressure": "warning"}, {"used": 5 * GB, "pressure": "normal"}])
-        with mock.patch.object(memory, "status", side_effect=lambda: next(st)), \
+        av = iter([1 * GB, 2 * GB])
+        with mock.patch.object(memory, "available", side_effect=lambda: next(av)), \
+                mock.patch.object(memory, "status", return_value={"used": 5 * GB, "pressure": "normal"}), \
                 mock.patch.object(memory.subprocess, "run", return_value=mock.Mock(returncode=0, stderr="")) as run:
             r = memory.clear_cache()
         cmd = run.call_args[0][0]
@@ -102,7 +122,7 @@ class TestClearCache(Base):
         self.assertEqual(r["freed"], GB)
 
     def test_cancel_is_friendly(self):
-        with mock.patch.object(memory, "status", return_value={"used": 6 * GB, "pressure": "normal"}), \
+        with mock.patch.object(memory, "available", return_value=GB), \
                 mock.patch.object(memory.subprocess, "run", return_value=mock.Mock(returncode=1, stderr="User canceled. (-128)")):
             with self.assertRaisesRegex(RuntimeError, "Cancelled"):
                 memory.clear_cache()
@@ -130,7 +150,7 @@ class TestGuard(Base):
     def test_rate_limited(self):
         self.guard("critical")
         self.assertEqual(self.guard("critical", now=1_000_000 + 60)[1], [])       # a minute later: quiet
-        self.assertEqual(len(self.guard("critical", now=1_000_000 + 11 * 60)[1]), 1)
+        self.assertEqual(len(self.guard("critical", now=1_000_000 + 31 * 60)[1]), 1)
 
     def test_swap_risk_alert(self):
         r, sent = self.guard(swap_risk=True)

@@ -602,7 +602,7 @@ def check_updates(now: float | None = None, settings: dict | None = None, latest
     return v
 
 
-MEMORY_EVERY = {"mem_critical": 10 * 60, "mem_warning": 30 * 60, "swap": 6 * 3600}
+MEMORY_EVERY = {"mem_critical": 30 * 60, "mem_warning": 3 * 3600, "swap": 12 * 3600}  # remind, don't nag
 
 
 def memory_guard(now: float | None = None, settings: dict | None = None, read=None, top=None, notifier=None) -> str | None:
@@ -613,7 +613,7 @@ def memory_guard(now: float | None = None, settings: dict | None = None, read=No
     s = settings or load_settings()
     if not s.get("memory_guard", True):
         return None
-    m = (read or memory.status)()
+    m = read() if read else memory.status(light=True)
     kind = ("mem_critical" if m["pressure"] == "critical" else "mem_warning" if m["pressure"] == "warning"
             else "swap" if m.get("swap_risk") else None)
     if not kind:

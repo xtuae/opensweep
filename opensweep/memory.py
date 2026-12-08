@@ -64,10 +64,21 @@ class _XswUsage(ctypes.Structure):
                 ("pagesize", ctypes.c_uint32), ("encrypted", ctypes.c_bool)]
 
 
-def status() -> dict:
+def _mac_light_memory() -> dict:
+    """Total and used memory from kernel counters only (no programs started)."""
+    total = _sysctl("hw.memsize", ctypes.c_uint64)
+    free_pct = _sysctl("kern.memorystatus_level", ctypes.c_int)
+    if total is None or free_pct is None:
+        return core.memory_info()
+    t = int(total.value)
+    return {"total": t, "used": int(t * (100 - free_pct.value) / 100)}
+
+
+def status(light: bool = False) -> dict:
     """{"pressure": normal|warning|critical, "total", "used", "swap_used", "swap_total", "disk_free"}.
-    Reads kernel counters directly (no programs started), so it still works when the machine is struggling."""
-    mem = core.memory_info()
+    With light=True (the background guard, the menu bar) everything comes from kernel counters,
+    so it still works when the machine is struggling and nothing new is started."""
+    mem = _mac_light_memory() if light and core.OS == "mac" else core.memory_info()
     out = {"pressure": "normal", "total": mem.get("total", 0), "used": mem.get("used", 0),
            "swap_used": 0, "swap_total": 0, "disk_free": None}
     try:
@@ -241,47 +252,93 @@ def _still_same(pid: int, start: str) -> bool:
         return False
 
 
-def quit_apps(ids: list[str], wait: float = 8.0) -> dict:
+def _alive(pid: int, start: str) -> bool:
+    """Still running, and still the same program (pids get reused)."""
+    if core.OS == "windows":
+        try:
+            out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True, timeout=10,
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+            return str(pid) in out
+        except Exception:
+            return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        pass
+    return _still_same(pid, start)
+
+
+def quit_apps(ids: list[str], wait: float = 15.0) -> dict:
     """Quit the chosen apps from the last scan. Apps are asked to quit normally, so they
-    can save; other programs get a polite terminate signal. Returns memory before and after."""
+    can save; other programs get a polite terminate signal. Then we check which really
+    closed: an app showing "Save changes?" stays open until the user answers."""
     before = status()
-    done, refused = [], []
+    asked, refused, needs_permission = [], [], []
     for i in ids:
         g = _last_scan.get(i)
         if not g or g["protected"]:
             refused.append(i)
             continue
+        live = [p for p in g["pids"] if _alive(p["pid"], p["start"])]
+        if not live:
+            asked.append((g, []))
+            continue
+        sent = False
         if core.OS == "mac" and g["app"]:
-            info = {}
+            bid = None
             try:
                 import plistlib
                 with open(os.path.join(g["app"], "Contents", "Info.plist"), "rb") as f:
-                    info = plistlib.load(f)
+                    bid = plistlib.load(f).get("CFBundleIdentifier")
             except Exception:
                 pass
-            bid = info.get("CFBundleIdentifier")
             if bid and re.fullmatch(r"[\w.-]+", bid):
-                subprocess.run(["osascript", "-e", f'tell application id "{bid}" to quit'], capture_output=True, timeout=30)
-                done.append(g["name"])
-                continue
-        for p in g["pids"]:
-            if not _still_same(p["pid"], p["start"]):
-                continue
-            try:
-                if core.OS == "windows":
-                    subprocess.run(["taskkill", "/PID", str(p["pid"])], capture_output=True, timeout=15,
-                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-                else:
-                    os.kill(p["pid"], signal.SIGTERM)
-            except (OSError, subprocess.SubprocessError):
-                pass
-        done.append(g["name"])
+                try:
+                    r = subprocess.run(["osascript", "-e", f'tell application id "{bid}" to quit'],
+                                       capture_output=True, text=True, timeout=20)
+                    if r.returncode != 0 and ("-1743" in r.stderr or "not allowed" in r.stderr.lower()):
+                        needs_permission.append(g["name"])   # macOS: OpenSweep isn't allowed to control this app
+                    sent = r.returncode == 0
+                except subprocess.TimeoutExpired:
+                    sent = True   # the app is probably asking whether to save; it may still quit
+        if not sent and g["name"] not in needs_permission:
+            for p in live:
+                try:
+                    if core.OS == "windows":
+                        subprocess.run(["taskkill", "/PID", str(p["pid"])], capture_output=True, timeout=15,
+                                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                    else:
+                        os.kill(p["pid"], signal.SIGTERM)
+                except (OSError, subprocess.SubprocessError):
+                    pass
+        asked.append((g, live))
     deadline = time.time() + wait
-    while time.time() < deadline and done:
-        time.sleep(1)
+    while time.time() < deadline and any(_alive(p["pid"], p["start"]) for _, live in asked for p in live):
+        time.sleep(0.5)
+    quit_, still_open = [], []
+    for g, live in asked:
+        if g["name"] in needs_permission:
+            continue
+        (still_open if any(_alive(p["pid"], p["start"]) for p in live) else quit_).append(g["name"])
     after = status()
-    return {"quit": done, "refused": refused, "before": before, "after": after,
-            "freed": max(0, before["used"] - after["used"])}
+    return {"quit": quit_, "still_open": still_open, "needs_permission": needs_permission, "refused": refused,
+            "before": before, "after": after, "freed": max(0, before["used"] - after["used"])}
+
+
+def available() -> int:
+    """Memory the system can hand out right now (free + reclaimable cache), in bytes."""
+    if core.OS == "mac":
+        vm = subprocess.run(["vm_stat"], capture_output=True, text=True, timeout=10).stdout
+        page = int(re.search(r"page size of (\d+)", vm).group(1)) if "page size" in vm else 16384
+
+        def pages(label):
+            m = re.search(label + r":\s+(\d+)", vm)
+            return int(m.group(1)) if m else 0
+        return (pages("Pages free") + pages("Pages inactive") + pages("Pages speculative") + pages("Pages purgeable")) * page
+    st = status()
+    return max(0, st["total"] - st["used"])
 
 
 def clear_cache() -> dict:
@@ -293,15 +350,17 @@ def clear_cache() -> dict:
     Quitting apps is what keeps memory free."""
     if core.OS != "mac":
         raise RuntimeError("Clearing the memory cache is only available on macOS")
-    before = status()
+    before_avail = available()
     r = subprocess.run(["osascript", "-e", 'do shell script "/usr/sbin/purge" with administrator privileges'],
                        capture_output=True, text=True, timeout=180)
     if r.returncode != 0:
         if "-128" in r.stderr or "canceled" in r.stderr.lower():
             raise RuntimeError("Cancelled. Nothing was changed.")
         raise RuntimeError(r.stderr.strip() or "macOS couldn't clear the memory cache")
-    after = status()
-    return {"before": before, "after": after, "freed": max(0, before["used"] - after["used"])}
+    after_avail = available()
+    # purge empties file cache, which "in use" doesn't count, so measure what's available
+    return {"after": status(), "available_before": before_avail, "available_after": after_avail,
+            "freed": max(0, after_avail - before_avail)}
 
 
 # --------------------------------------------------------------------------- #

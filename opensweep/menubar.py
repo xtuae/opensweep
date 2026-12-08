@@ -152,13 +152,11 @@ class Sampler:
             d["level"] = monitor.level(d, s)
             d["free_percent"] = round(100 * d["free"] / d["total"], 1) if d["total"] else 100
         from . import memory, temperature
-        mem = memory.status()
+        mem = memory.status(light=True)
         data = {"drives": drives, "memory": {"total": mem["total"], "used": mem["used"], "pressure": mem["pressure"],
                                              "swap_used": mem["swap_used"], "swap_risk": mem["swap_risk"]},
                 "temp": temperature.read(), "cpu": self.cpu(), "net": self.net(),
                 "trash_limit": s["trash_limit_gb"] * monitor.GB}
-        if not fast:
-            data["trash"] = monitor.trash_size()
         if self.health:
             data["health"] = {"verdict": self.health["verdict"], "recommendations": self.health["recommendations"][:1]}
             data["health_age"] = time.time() - self.health_at
@@ -339,7 +337,7 @@ def _run_mac(monitor_loop) -> None:
                 try:
                     s = monitor.load_settings()
                     from . import memory
-                    if memory.status()["pressure"] == "critical":
+                    if memory.status(light=True)["pressure"] == "critical":
                         title = " Memory full"
                     else:
                         ds = monitor.drives(s["watch_all_drives"])
