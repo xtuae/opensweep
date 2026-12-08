@@ -151,7 +151,11 @@ class Sampler:
         for d in drives:
             d["level"] = monitor.level(d, s)
             d["free_percent"] = round(100 * d["free"] / d["total"], 1) if d["total"] else 100
-        data = {"drives": drives, "memory": core.memory_info(), "cpu": self.cpu(), "net": self.net(),
+        from . import memory, temperature
+        mem = memory.status()
+        data = {"drives": drives, "memory": {"total": mem["total"], "used": mem["used"], "pressure": mem["pressure"],
+                                             "swap_used": mem["swap_used"], "swap_risk": mem["swap_risk"]},
+                "temp": temperature.read(), "cpu": self.cpu(), "net": self.net(),
                 "trash_limit": s["trash_limit_gb"] * monitor.GB}
         if not fast:
             data["trash"] = monitor.trash_size()
@@ -281,7 +285,7 @@ def _run_mac(monitor_loop) -> None:
             ucc = WKUserContentController.alloc().init()
             ucc.addScriptMessageHandler_name_(self, "opensweep")
             cfg.setUserContentController_(ucc)
-            self.web = WKWebView.alloc().initWithFrame_configuration_(NSMakeRect(0, 0, 330, 470), cfg)
+            self.web = WKWebView.alloc().initWithFrame_configuration_(NSMakeRect(0, 0, 330, 500), cfg)
             try:
                 self.web.setValue_forKey_(False, "drawsBackground")
             except Exception:
@@ -291,7 +295,7 @@ def _run_mac(monitor_loop) -> None:
             vc = NSViewController.alloc().init()
             vc.setView_(self.web)
             self.popover.setContentViewController_(vc)
-            self.popover.setContentSize_(NSMakeSize(330, 470))
+            self.popover.setContentSize_(NSMakeSize(330, 500))
             self.last_title = None
             NSTimer.scheduledTimerWithTimeInterval_target_selector_userInfo_repeats_(2.0, self, "tick:", None, True)
             self.sync()
@@ -324,17 +328,36 @@ def _run_mac(monitor_loop) -> None:
                 self.item = None
 
         def update_title(self):
-            if self.item is None:
+            """Work out the text next to the icon off the main thread, so the menu bar
+            never waits on disk or process calls when the computer is struggling."""
+            if self.item is None or getattr(self, "_title_busy", False):
                 return
-            s = monitor.load_settings()
-            ds = monitor.drives(s["watch_all_drives"])
-            for d in ds:
-                d["level"] = monitor.level(d, s)
-            w = worst_drive(ds)
-            title = f" {short(w['free'])}" if w else ""
-            if title != self.last_title:
-                self.item.button().setTitle_(title)
-                self.last_title = title
+            self._title_busy = True
+
+            def work():
+                title = self.last_title or ""
+                try:
+                    s = monitor.load_settings()
+                    from . import memory
+                    if memory.status()["pressure"] == "critical":
+                        title = " Memory full"
+                    else:
+                        ds = monitor.drives(s["watch_all_drives"])
+                        for d in ds:
+                            d["level"] = monitor.level(d, s)
+                        w = worst_drive(ds)
+                        title = f" {short(w['free'])}" if w else ""
+                except Exception:
+                    pass
+                finally:
+                    self._title_busy = False
+
+                def apply():
+                    if self.item is not None and title != self.last_title:
+                        self.item.button().setTitle_(title)
+                        self.last_title = title
+                AppHelper.callAfter(apply)
+            threading.Thread(target=work, daemon=True).start()
 
         def toggle_(self, sender):
             if self.popover.isShown():
@@ -346,11 +369,21 @@ def _run_mac(monitor_loop) -> None:
             self.popover.showRelativeToRect_ofView_preferredEdge_(sender.bounds(), sender, 1)
 
         def push(self, fast=True):
-            try:
-                js = "window.update(" + json.dumps(sampler.snapshot(fast=fast)) + ")"
-                self.web.evaluateJavaScript_completionHandler_(js, None)
-            except Exception:
-                pass
+            """Sample on a background thread, then hand the numbers to the web view."""
+            if getattr(self, "_push_busy", False):
+                return
+            self._push_busy = True
+
+            def work():
+                try:
+                    js = "window.update(" + json.dumps(sampler.snapshot(fast=fast)) + ")"
+                except Exception:
+                    js = None
+                finally:
+                    self._push_busy = False
+                if js:
+                    AppHelper.callAfter(lambda: self.web.evaluateJavaScript_completionHandler_(js, None))
+            threading.Thread(target=work, daemon=True).start()
 
         def tick_(self, timer):
             self._n = getattr(self, "_n", 0) + 1
@@ -394,8 +427,9 @@ def _run_mac(monitor_loop) -> None:
                     app.terminate_(None)
                 ctl.web.evaluateJavaScript_completionHandler_(
                     "[document.getElementById('verdict').textContent, document.getElementById('drives').innerText,"
-                    " document.getElementById('mem').textContent, document.getElementById('cpu').textContent,"
-                    " document.getElementById('down').textContent].join(' | ')", got)
+                    " document.getElementById('mem').textContent + document.getElementById('memp').textContent,"
+                    " document.getElementById('cpu').textContent, document.getElementById('temp').textContent,"
+                    " document.getElementById('down').textContent, document.getElementById('swapw').textContent].join(' | ')", got)
             AppHelper.callAfter(read)
         threading.Thread(target=run_test, daemon=True).start()
 

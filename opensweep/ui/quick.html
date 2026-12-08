@@ -36,6 +36,10 @@ html,body{margin:0;background:var(--bg);min-height:100%;color:var(--ink);font:13
 .meter{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:9px 10px 10px}
 .meter .v{font:500 18px var(--mono);letter-spacing:-.03em;margin:3px 0 6px}
 .meter .bar{margin:0}
+.lbl span{font-weight:700;letter-spacing:.06em}
+.meter.warning .lbl span,.meter.warm .v{color:var(--warn)} .meter.critical .lbl span,.meter.hot .v{color:var(--danger)}
+.meter.warning .bar i,.meter.warm .bar i{background:var(--warn)} .meter.critical .bar i,.meter.hot .bar i{background:var(--danger)}
+.swapline{grid-column:1/-1;font:11px var(--mono);color:var(--warn);margin-top:6px}
 .net{display:flex;gap:16px;align-items:center}
 .net div{display:flex;align-items:baseline;gap:6px}
 .net .v{font:500 15px var(--mono);letter-spacing:-.02em}
@@ -65,10 +69,11 @@ button.hot:hover{filter:brightness(1.08);color:#fff}
   </div>
   <div class="card"><div class="lbl">Storage</div><div id="drives"></div></div>
   <div class="meters">
-    <div class="meter"><div class="lbl">Memory</div><div class="v" id="mem">—</div><div class="bar"><i id="memb" style="width:0"></i></div></div>
+    <div class="meter" id="memm"><div class="lbl">Memory <span id="memp"></span></div><div class="v" id="mem">—</div><div class="bar"><i id="memb" style="width:0"></i></div></div>
     <div class="meter"><div class="lbl">CPU</div><div class="v" id="cpu">—</div><div class="bar"><i id="cpub" style="width:0"></i></div></div>
-    <div class="meter"><div class="lbl">Trash</div><div class="v" id="trash">—</div><div class="bar"><i id="trashb" style="width:0"></i></div></div>
+    <div class="meter"><div class="lbl">CPU temp</div><div class="v" id="temp">—</div><div class="bar"><i id="tempb" style="width:0"></i></div></div>
   </div>
+  <div class="card swapline" id="swapw" style="display:none"></div>
   <div class="card net"><div class="lbl" style="margin-right:auto">Network</div><div><span class="a">↓</span><span class="v" id="down">—</span></div><div><span class="a">↑</span><span class="v" id="up">—</span></div></div>
   <div class="card rec" id="rec" style="display:none"><span class="d"></span><b id="rect"></b><p id="recp"></p></div>
   <div class="btns"><button class="hot" data-a="open" data-p="home!run">Smart Scan</button><button data-a="open" data-p="">Open OpenSweep</button></div>
@@ -85,10 +90,12 @@ document.addEventListener("click",e=>{ const t=e.target.closest("[data-a]"); if(
 let REC=null; $("rec").onclick=()=>REC&&send("open",REC.page||"");
 window.update=d=>{
   if(d.drives) $("drives").innerHTML=d.drives.map(x=>`<div class="drive"><b>${esc(x.name)}</b><span>${fmt(x.free)} free of ${fmt(x.total)}</span><div class="bar ${x.level}"><i style="width:${(100-x.free_percent).toFixed(1)}%"></i></div></div>`).join("");
-  if(d.memory&&d.memory.total){ const p=Math.round(100*d.memory.used/d.memory.total); $("mem").textContent=p+"%"; $("memb").style.width=p+"%"; }
+  if(d.memory&&d.memory.total){ const p=Math.round(100*d.memory.used/d.memory.total); $("mem").textContent=p+"%"; $("memb").style.width=p+"%";
+    const pr=d.memory.pressure||"normal"; $("memm").className="meter "+pr; $("memp").textContent=pr==="normal"?"":pr==="warning"?"· low":"· full"; }
+  const t=d.temp&&d.temp.cpu; $("temp").textContent=t?Math.round(t)+"°C":"—"; $("tempb").style.width=t?Math.min(100,t)+"%":"0";
+  $("temp").closest(".meter").className="meter "+(t>=95?"hot":t>=80?"warm":"");
   if(d.cpu!=null){ $("cpu").textContent=Math.round(d.cpu)+"%"; $("cpub").style.width=Math.min(100,d.cpu)+"%"; }
-  if(d.trash!=null){ $("trash").textContent=fmt(d.trash); $("trashb").style.width=Math.min(100,d.trash/(d.trash_limit||1)*100)+"%"; }
-  else $("trash").textContent="—";
+  const sw=$("swapw"); if(d.memory&&d.memory.swap_risk){ sw.style.display=""; sw.textContent=`${fmt(d.memory.swap_used)} of memory is on a nearly full disk — free up disk space`; } else sw.style.display="none";
   $("down").textContent=rate(d.net&&d.net.down); $("up").textContent=rate(d.net&&d.net.up);
   if(d.health){ $("pill").className="pill "+d.health.verdict; $("verdict").textContent=VERD[d.health.verdict]||"—";
     REC=(d.health.recommendations||[])[0]||null;

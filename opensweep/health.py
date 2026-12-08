@@ -66,7 +66,7 @@ def unused_apps(apps: list[dict] | None = None, days: int = UNUSED_DAYS) -> list
 
 
 def check(progress=None, cancel=None, junk=None, drives=None, trash=None, installers=None, apps=None,
-          protection_status=None, settings=None, update=None) -> dict:
+          protection_status=None, settings=None, update=None, mem=None, restarts=None) -> dict:
     """Run the checks. Every input can be injected for testing."""
     def step(f, msg):
         if progress:
@@ -90,6 +90,31 @@ def check(progress=None, cancel=None, junk=None, drives=None, trash=None, instal
             recs.append(_rec(f"disk:{d.get('path')}", "warn", f"{name} is running low",
                              f"{core_fmt(d['free'])} free ({pct:.0f}%). A Smart Scan and Large files are the quickest ways to free space.",
                              "large", "Find large files", d["free"]))
+
+    # Memory: overflowing onto a nearly full disk is what freezes and restarts computers
+    try:
+        from . import memory
+        m = mem if mem is not None else memory.status()
+        r = restarts if restarts is not None else memory.recent_memory_restarts()
+    except Exception:
+        m, r = {}, {}
+    if m.get("pressure") == "critical":
+        recs.append(_rec("memory", "bad", "Memory is almost full",
+                         "Apps are being squeezed into swap. Quit what you don't need to avoid a freeze.", "memory", "Free up memory"))
+    elif m.get("pressure") == "warning":
+        recs.append(_rec("memory", "warn", "Memory is running low",
+                         "Quit apps you're not using to keep things smooth.", "memory", "Free up memory"))
+    if m.get("swap_risk"):
+        recs.append(_rec("swap", "bad", "Not enough free disk for memory",
+                         f"{core_fmt(m.get('swap_used', 0))} of memory is already on a disk with only {core_fmt(m.get('disk_free') or 0)} free. "
+                         "When memory runs out your computer needs disk space for it, or it freezes and restarts. Free at least 6 GB.",
+                         "space", "Open Space Lens"))
+    if r.get("jetsam") or r.get("restarts", 0) >= 3:
+        n = r.get("restarts", 0)
+        recs.append(_rec("restarts", "warn",
+                         f"Your Mac restarted {n} time{'s' if n != 1 else ''} this week" if n else "Your Mac ran out of memory this week",
+                         ("macOS recorded running out of memory. " if r.get("jetsam") else "")
+                         + "More free disk space and fewer open apps make this less likely.", "memory", "Open Memory"))
 
     # Junk
     step(0.2, "Measuring junk")

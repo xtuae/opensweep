@@ -39,6 +39,7 @@ DEFAULTS = {
     "auto_update": True,          # download and install new versions from GitHub Releases
     "menubar_icon": True,         # quick-view icon in the menu bar (macOS) / system tray
     "update_notify": True,        # notification when a new version of OpenSweep is out
+    "memory_guard": True,         # warn before memory runs out (and when there's no disk left for swap)
 }
 LIMITS = {
     "low_disk_percent": (1, 50), "low_disk_gb": (1, 500), "trash_limit_gb": (1, 500),
@@ -471,7 +472,7 @@ def check_once(now: float | None = None, measure_disk=None, measure_trash=None, 
             freed += cleaner(True)
             d = measure_disk()
         lvl = level(d, s)
-        if freed:
+        if freed >= 200 * 1024 ** 2:  # only announce a cleanup worth mentioning
             send("critical", "OpenSweep freed space automatically",
                  f"Your disk was nearly full. Cleaned {_gb(freed)} of junk; {_gb(d['free'])} is free now.")
         elif due("critical"):
@@ -601,6 +602,57 @@ def check_updates(now: float | None = None, settings: dict | None = None, latest
     return v
 
 
+MEMORY_EVERY = {"mem_critical": 10 * 60, "mem_warning": 30 * 60, "swap": 6 * 3600}
+
+
+def memory_guard(now: float | None = None, settings: dict | None = None, read=None, top=None, notifier=None) -> str | None:
+    """Warn before the computer runs out of memory. Never quits anything by itself.
+    Returns the kind of alert sent, if any."""
+    from . import memory
+    now = now or time.time()
+    s = settings or load_settings()
+    if not s.get("memory_guard", True):
+        return None
+    m = (read or memory.status)()
+    kind = ("mem_critical" if m["pressure"] == "critical" else "mem_warning" if m["pressure"] == "warning"
+            else "swap" if m.get("swap_risk") else None)
+    if not kind:
+        return None
+    st = load_state()
+    if now - st["last_notified"].get(kind, 0) < MEMORY_EVERY[kind]:
+        return None
+    hog = ""
+    if kind != "swap":
+        try:
+            apps = [a for a in (top or memory.top_apps)(6) if not a["protected"]]
+            if apps:
+                hog = f"{apps[0]['name']} is using {_gb(apps[0]['mem'])}. "
+        except Exception:
+            pass
+    if kind == "mem_critical":
+        title, body, page = "Memory is almost full", hog + "Click to free up memory before your computer freezes.", "memory"
+    elif kind == "mem_warning":
+        title, body, page = "Memory is running low", hog + "Click to see what's using it and free some up.", "memory"
+    else:
+        df = m.get("disk_free") or 0
+        title = "Not enough free disk for memory"
+        body = (f"Only {_gb(df)} free, and {_gb(m.get('swap_used', 0))} of memory is already on the disk. "
+                f"Free at least {_gb(memory.SWAP_RESERVE)} so your computer doesn't freeze.")
+        page = "space"
+    (notifier or notify)(title, body, page)
+    st["last_notified"][kind] = now
+    add_event("memory", f"{title}. {body}", st)
+    _write("monitor-state.json", st)
+    return kind
+
+
+def _memory_logged(s: dict) -> None:
+    try:
+        memory_guard(settings=s)
+    except Exception as e:
+        add_event("error", f"Memory check failed: {e}")
+
+
 def _updates_logged(s: dict) -> None:
     try:
         check_updates(settings=s)
@@ -634,6 +686,7 @@ def run_forever(stop: threading.Event | None = None) -> None:
                 last = time.time()
                 _check_logged(s)
             _updates_logged(s)  # does nothing until a day has passed since the last check
+            _memory_logged(s)   # cheap: two kernel counters, every minute
             stop.wait(60)
     finally:
         _release()
@@ -691,6 +744,7 @@ def app_loop(stop: threading.Event | None = None) -> None:
                 last = time.time()
                 _check_logged(s)
             _updates_logged(s)
+            _memory_logged(s)
         else:
             _release()
         stop.wait(60)
@@ -735,7 +789,10 @@ def set_login_item(on: bool) -> None:
         p = _login_path()
         if on:
             data = plistlib.dumps({"Label": LOGIN_ID, "ProgramArguments": cmd, "RunAtLoad": True,
-                                   "ProcessType": "Background", "LowPriorityIO": True})
+                                   "ProcessType": "Background", "LowPriorityIO": True,
+                                   # restart it if macOS kills it (e.g. when memory runs out);
+                                   # a normal exit (turned off, or handing over after an update) stays down
+                                   "KeepAlive": {"SuccessfulExit": False}, "ThrottleInterval": 60})
             if not p.exists() or p.read_bytes() != data:  # rewrite only when it changed
                 p.parent.mkdir(parents=True, exist_ok=True)
                 p.write_bytes(data)

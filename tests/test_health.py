@@ -25,12 +25,14 @@ class TestHealth(unittest.TestCase):
         self.p.stop()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def run_check(self, free=200, junk=0.1, trash=0, installers=(), apps=(), prot=(), settings=None, update=None):
+    def run_check(self, free=200, junk=0.1, trash=0, installers=(), apps=(), prot=(), settings=None, update=None,
+                  mem=None, restarts=None):
         return health.check(
             drives=[{"path": "/", "name": "Macintosh HD", "total": 500 * GB, "free": free * GB, "used": 0}],
             junk=[{"id": "user_cache", "default": True, "size": int(junk * GB)}, {"id": "xcode", "default": False, "size": 50 * GB}],
             trash=int(trash * GB), installers=list(installers), apps=list(apps), protection_status=list(prot),
-            settings=settings or dict(monitor.DEFAULTS), update=update or {})
+            settings=settings or dict(monitor.DEFAULTS), update=update or {},
+            mem=mem or {"pressure": "normal", "swap_risk": False}, restarts=restarts or {})
 
     def ids(self, r):
         return [x["id"].split(":")[0] for x in r["recommendations"]]
@@ -71,6 +73,15 @@ class TestHealth(unittest.TestCase):
                            update={"status": "ready", "latest": "v9.0.0"})
         self.assertIn("care", self.ids(r))
         self.assertIn("update", self.ids(r))
+
+    def test_memory_cards(self):
+        r = self.run_check(mem={"pressure": "critical", "swap_risk": True, "swap_used": 2 * GB, "disk_free": 3 * GB},
+                           restarts={"jetsam": 1, "restarts": 4})
+        self.assertEqual(r["verdict"], "act")
+        self.assertEqual(self.ids(r)[:2], ["memory", "swap"])
+        self.assertIn("restarts", self.ids(r))
+        r = self.run_check(mem={"pressure": "normal", "swap_risk": False}, restarts={"jetsam": 0, "restarts": 1})
+        self.assertNotIn("restarts", self.ids(r))  # one restart a week is normal
 
     def test_downloads_installers_only_old_ones(self):
         d = self.tmp / "Downloads"

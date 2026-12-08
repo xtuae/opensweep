@@ -21,7 +21,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import core, health, monitor, network, protection, updater
+from . import core, health, memory, monitor, network, protection, temperature, updater
 
 TOKEN = secrets.token_urlsafe(24)
 UI_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "ui"
@@ -148,6 +148,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, core.list_startup())
             if path == "/api/update":
                 return self._send(200, updater.status())
+            if path == "/api/memory/status":
+                return self._send(200, {**memory.status(), "temp": temperature.read(),
+                                        "restarts": memory.recent_memory_restarts()})
+            if path == "/api/memory/apps":
+                return self._send(200, memory.top_apps(15))
             if path == "/api/locations":
                 return self._send(200, core.locations())
             if path == "/api/monitor":
@@ -180,6 +185,9 @@ class Handler(BaseHTTPRequestHandler):
                                                          b.get("root"), float(b.get("min_kb", 512)))})
             if path == "/api/scan/space":
                 return self._send(200, {"job": start_job("space", core.space_lens, b.get("path"))})
+            if path == "/api/memory/quit":
+                ids = [str(x) for x in b.get("ids", [])][:30]
+                return self._send(200, {"job": start_job("memquit", lambda progress=None, cancel=None: memory.quit_apps(ids))})
             if path == "/api/scan/health":
                 return self._send(200, {"job": start_job("health", health.check)})
             if path == "/api/scan/protect":

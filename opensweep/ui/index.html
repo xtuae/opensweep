@@ -459,6 +459,8 @@ const ICONS={
  other:'<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>',
 };
 Object.assign(ICONS,{
+ memory:'<rect x="5" y="6" width="14" height="12" rx="2"/><path d="M9 6V3M15 6V3M9 21v-3M15 21v-3M5 10H2M5 14H2M22 10h-3M22 14h-3"/><rect x="9" y="10" width="6" height="4" rx="1"/>',
+ thermo:'<path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 11v6"/>',
  protect:'<path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
  puzzle:'<path d="M9 4h3a2 2 0 1 1 4 0h3v5a2 2 0 1 1 0 4v6h-6a2 2 0 1 0-4 0H4v-6a2 2 0 1 0 0-4V4z"/>',
  rocket:'<path d="M12 3c3 2 5 5.5 5 10l-2.5 3h-5L7 13c0-4.5 2-8 5-10z"/><circle cx="12" cy="10" r="1.6"/><path d="M9.5 16l-2 4M14.5 16l2 4"/>',
@@ -531,7 +533,7 @@ const PAGES = [
   ["Clean"],
   ["junk","System junk"],["large","Large files"],["dupes","Duplicates"],["space","Space lens"],
   ["Tune"],
-  ["apps","Uninstaller"],["startup","Login items"],["net","Network"],
+  ["memory","Memory"],["apps","Uninstaller"],["startup","Login items"],["net","Network"],
   ["Protect"],
   ["protect","Protection"],["care","Auto care"],
 ];
@@ -541,7 +543,7 @@ for (const p of PAGES) {
   n++; $("#idx").insertAdjacentHTML("beforeend",`<button data-p="${p[0]}"><span class="n">${ic(p[0])}</span><span>${p[1]}</span><span class="num">${String(n).padStart(2,"0")}</span></button>`);
 }
 $("#idx").querySelectorAll("button").forEach(b=>b.onclick=()=>go(b.dataset.p));
-const VIEWS = {home,junk,large,dupes,space,apps,startup,net,protect,care,about};
+const VIEWS = {home,junk,large,dupes,space,memory,apps,startup,net,protect,care,about};
 function go(p){
   if (currentJob) api("/api/job/cancel",{id:currentJob}).catch(()=>{});
   $("#idx").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.p===p));
@@ -609,7 +611,7 @@ async function refreshGauge(){
 }
 
 /* ------------------------------------------------------------ 01 overview */
-const TOOLS=[["junk","Caches, logs and temp files apps leave behind"],["large","Find the biggest files you forgot about"],["dupes","Identical copies wasting space"],["space","A map of what fills your disk"],["apps","Remove apps and their leftovers"],["startup","Choose what runs when you log in"],["net","Speed test, Wi-Fi signal and DNS"],["protect","Adware, spyware and protection settings"],["care","Alerts when space runs low, auto-clean when full"]];
+const TOOLS=[["junk","Caches, logs and temp files apps leave behind"],["large","Find the biggest files you forgot about"],["dupes","Identical copies wasting space"],["space","A map of what fills your disk"],["apps","Remove apps and their leftovers"],["startup","Choose what runs when you log in"],["net","Speed test, Wi-Fi signal and DNS"],["memory","What's using memory, and free it up"],["protect","Adware, spyware and protection settings"],["care","Alerts when space runs low, auto-clean when full"]];
 function ring(r, frac, color, w){ const c=2*Math.PI*r; return `<circle cx="130" cy="130" r="${r}" fill="none" stroke="var(--paper-2)" stroke-width="${w}"/><circle cx="130" cy="130" r="${r}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${(c*frac).toFixed(1)} ${c.toFixed(1)}" style="transition:stroke-dasharray .9s cubic-bezier(.2,.7,.2,1)"/>`; }
 async function home(m){
   m.innerHTML=`${header("home","Your computer, at a glance.","Run a Smart Scan to find caches, logs and temporary files that are safe to delete. Nothing is removed until you have seen it.")}
@@ -630,6 +632,9 @@ async function home(m){
     <div class="key"><i style="background:${dc}"></i><div><div class="k">Storage used${df>.85?' <span class="tag" style="color:var(--danger);border-color:var(--danger)">low space</span>':""}</div><div class="s">${fmt(d.free)} free of ${fmt(d.total)}</div></div><span class="v">${pct(df)}</span></div>
     <div class="key"><i style="background:var(--ink)"></i><div><div class="k">Memory in use</div><div class="s">${mem.total?fmt(mem.used)+" of "+fmt(mem.total):"unavailable"}</div></div><span class="v">${mem.total?pct(mf):"—"}</span></div>
     <div class="key"><i style="background:transparent;border:1.5px solid var(--ink-3)"></i><div><div class="k">${esc(SYS.os_pretty)}</div><div class="s">${SYS.cpu_count} cores · ${esc(SYS.arch)}${SYS.load!=null?" · load "+SYS.load:""}</div></div><span></span></div>`;
+  api("/api/memory/status").then(ms=>{ if(!$("#keys")) return; const [pl,pc]=PRESS[ms.pressure]||PRESS.normal, t=ms.temp&&ms.temp.cpu;
+    $("#keys").insertAdjacentHTML("beforeend",`<div class="key"><i style="background:${pc==="on"?"var(--ok)":pc==="warn"?"var(--warn)":"var(--danger)"}"></i><div><div class="k">Memory pressure: ${pl}${ms.swap_risk?' <span class="tag" style="color:var(--danger);border-color:var(--danger)">disk too full for swap</span>':""}</div><div class="s">${fmt(ms.swap_used)} on disk · <button class="txt" data-go="memory">Open Memory</button></div></div><span class="v">${t?Math.round(t)+"°":""}</span></div>`);
+    $("#keys").querySelector('[data-go="memory"]').onclick=()=>go("memory"); }).catch(()=>{});
   const scan=async()=>{
     $("#go").disabled=$("#go2").disabled=true; $("#dial").classList.add("busy");
     const res=await runJob("/api/scan/junk",{},$("#out"));
@@ -945,8 +950,48 @@ async function care(m){
   draw();
 }
 
+/* ------------------------------------------------------------ memory */
+const PRESS={normal:["Normal","on"],warning:["Running low","warn"],critical:["Almost full","off"]};
+async function memory(m){
+  m.innerHTML=header("memory","Memory","What’s using your computer’s memory, and a safe way to free it up. Apps you quit can ask to save first.",`<button class="btn line" id="mref">${ic("refresh")} Refresh</button>`)+'<div id="mstat"></div><div id="out"></div>';
+  $("#mref").onclick=()=>memory(m);
+  let st; try{ st=await api("/api/memory/status"); }catch(e){ $("#mstat").innerHTML=`<div class="empty"><b>Couldn’t read memory.</b><span class="err">${esc(e.message)}</span></div>`; return; }
+  const [pl,pc]=PRESS[st.pressure]||PRESS.normal, used=st.total?st.used/st.total:0, t=st.temp&&st.temp.cpu;
+  $("#mstat").innerHTML=`<div class="pstat" style="margin-top:22px">
+      <div class="pcard ${pc}"><span class="dot">${ic(pc==="on"?"check":"crash")}</span><b>Memory pressure: ${pl}</b><span>${pc==="on"?"Your computer has enough memory for what’s open.":"Quit apps you don’t need to avoid a slowdown or freeze."}</span></div>
+      <div class="pcard ${used>.9?"warn":"on"}"><span class="dot">${ic("memory")}</span><b>${fmt(st.used)} of ${fmt(st.total)} in use</b><span>${Math.round(used*100)}% · “in use” is normally high; pressure is what matters</span></div>
+      <div class="pcard ${st.swap_risk?"off":"on"}"><span class="dot">${ic(st.swap_risk?"crash":"disk")}</span><b>${fmt(st.swap_used)} moved to disk (swap)</b><span>${st.disk_free!=null?fmt(st.disk_free)+" free on the startup disk":""}</span>${st.swap_risk?"<em>Free at least 6 GB of disk so memory has room</em>":""}</div>
+      <div class="pcard ${t>=95?"off":t>=80?"warn":t?"on":"unknown"}"><span class="dot">${ic("thermo")}</span><b>CPU temperature: ${t?Math.round(t)+"°C":"not available"}</b><span>${t?(t>=95?"Very hot: let it cool and close heavy apps":t>=80?"Warm: normal under heavy work":"Normal"):"Needs an Apple Silicon Mac or Linux"}${st.temp&&st.temp.battery?` · battery ${Math.round(st.temp.battery)}°C`:""}</span></div></div>
+    ${st.swap_risk?`<p class="note"><b>Why your computer freezes or restarts:</b> when memory runs out, the system moves some of it to the startup disk. Yours has only ${fmt(st.disk_free)} free, so that can’t grow, and everything stalls until the computer restarts. Freeing disk space is the real fix. <button class="txt" data-go="space">Open Space Lens</button></p>`:""}
+    ${st.restarts&&(st.restarts.jetsam||st.restarts.restarts)?`<p class="note">In the last 7 days: ${st.restarts.restarts} restart${st.restarts.restarts===1?"":"s"}${st.restarts.jetsam?`, and macOS ran out of memory ${st.restarts.jetsam} time${st.restarts.jetsam===1?"":"s"}`:""}.</p>`:""}`;
+  $("#mstat").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
+  $("#out").innerHTML='<div class="prog"><div class="msg"><span>Looking at what’s using memory…</span></div><div class="track ind"><i></i></div></div>';
+  memoryApps(m);
+}
+// The app list is a quick GET, not a background job.
+async function memoryApps(m){
+  let apps; try{ apps=await api("/api/memory/apps"); }catch(e){ $("#out").innerHTML=`<div class="empty"><b>Couldn’t list apps.</b><span class="err">${esc(e.message)}</span></div>`; return; }
+  const max=apps[0]?.mem||1;
+  $("#out").innerHTML=`<section><div class="sec-h"><h2>Using the most memory</h2><small class="mono">tick what to quit</small></div><table class="tbl"><tbody>${apps.map((a,i)=>`<tr>
+      <td><input type="checkbox" data-i="${i}" ${a.protected?"disabled":""} aria-label="${esc(a.name)}"></td>
+      <td style="width:42px"><span class="badge sm ${a.protected?"mute":""}">${ic(a.app?"apps":"memory")}</span></td>
+      <td><span class="t">${esc(a.name)}</span><span class="p">${a.processes>1?a.processes+" processes":"1 process"}${a.app||a.protected?"":" · no window: unsaved work in it may be lost"}</span><div class="bar ${i===0?"hot":""}" style="width:${a.mem/max*100}%"></div></td>
+      <td class="r hide-sm">${a.protected?'<span class="tag">system</span>':""}</td><td class="r sz">${fmt(a.mem)}</td></tr>`).join("")}</tbody></table></section>
+    <div class="rail"><span class="sum" id="sum"></span><button class="btn hot" id="free" disabled>${ic("memory")} Free up memory</button></div>`;
+  const sel=()=>[...$("#out").querySelectorAll("input[data-i]:checked")].map(x=>apps[x.dataset.i]);
+  const upd=()=>{ const s=sel(); $("#sum").innerHTML=s.length?`<b>${fmt(s.reduce((a,x)=>a+x.mem,0))}</b> in ${s.length} selected`:"Tick apps to quit"; $("#free").disabled=!s.length; };
+  $("#out").querySelectorAll("input[data-i]").forEach(x=>x.onchange=upd); upd();
+  $("#free").onclick=async()=>{ const s=sel(); const bg=s.filter(a=>!a.app);
+    if(!await ask(`<h3>Quit ${s.length===1?esc(s[0].name):s.length+" apps"}?</h3><p>${s.map(a=>esc(a.name)).join(", ")}.</p><p>Apps are asked to quit normally, so they can save your work first.${bg.length?` <b>${bg.map(a=>esc(a.name)).join(", ")}</b> ${bg.length===1?"has":"have"} no window, so ${bg.length===1?"it is":"they are"} stopped directly and unsaved work in ${bg.length===1?"it":"them"} may be lost.`:""}</p>`,"Quit and free memory",true)) return;
+    const r=await runJob("/api/memory/quit",{ids:s.map(a=>a.id)},$("#out")); if(!r) return;
+    const [pl]=PRESS[r.after.pressure]||PRESS.normal;
+    $("#out").innerHTML=`<div class="result"><p class="kicker">Freed</p><div class="big">${big(r.freed)}</div><p class="lede" style="margin:14px 0 0">Quit ${esc(r.quit.join(", "))||"nothing"}. Memory pressure is now <b>${pl.toLowerCase()}</b>.${r.refused.length?" Some items were skipped because they had changed or are protected.":""}</p></div>`;
+    setTimeout(()=>memory($("#page")),4000);
+  };
+}
+
 /* ------------------------------------------------------------ health summary */
-const HICON={disk:"disk",junk:"scan",trash:"trash",installers:"installer",unused_apps:"apps",protection:"protect",care:"care",update:"refresh"};
+const HICON={memory:"memory",swap:"memory",restarts:"crash",disk:"disk",junk:"scan",trash:"trash",installers:"installer",unused_apps:"apps",protection:"protect",care:"care",update:"refresh"};
 const VERDICT={good:["Your computer is in good shape","Nothing needs doing right now."],attention:["A few things are worth doing","None of them is urgent."],act:["Needs attention now","Start with the first card."]};
 async function healthSummary(){
   const el=$("#hout"); if(!el) return;

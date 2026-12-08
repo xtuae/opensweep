@@ -1,0 +1,314 @@
+"""
+Memory: honest readings, the apps using the most memory, and a safe way to quit them.
+
+Why this matters: when memory runs out the system moves memory to swap files on the
+startup disk. If that disk is also nearly full, swap can't grow and the whole computer
+freezes until the watchdog restarts it. So we watch two things together:
+
+* the kernel's own memory-pressure level (not "percent used", which is always high), and
+* how much swap is in use versus how much free disk is left for it.
+
+"Free up memory" quits the apps the user ticks, gracefully (they can ask to save).
+Nothing is quit automatically. There is no fake "RAM booster".
+"""
+
+from __future__ import annotations
+
+import ctypes
+import ctypes.util
+import os
+import re
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from . import core
+
+GB = 1024 ** 3
+MB = 1024 ** 2
+SWAP_RESERVE = 6 * GB   # keep at least this much disk free so swap can grow
+
+# Never offered for quitting: the system itself, and OpenSweep.
+PROTECTED_NAMES = {"kernel_task", "launchd", "WindowServer", "loginwindow", "Finder", "Dock", "SystemUIServer",
+                   "ControlCenter", "NotificationCenter", "Spotlight", "coreaudiod", "OpenSweep", "explorer.exe",
+                   "dwm.exe", "csrss.exe", "winlogon.exe", "services.exe", "lsass.exe", "svchost.exe", "System",
+                   "systemd", "Xorg", "gnome-shell", "plasmashell", "kwin_x11", "kwin_wayland"}
+SYSTEM_DIRS = ("/System/", "/usr/libexec/", "/usr/sbin/", "/sbin/", "/Library/Apple/", "C:\\Windows\\")
+
+
+# --------------------------------------------------------------------------- #
+# Readings
+# --------------------------------------------------------------------------- #
+
+_libc = None
+
+
+def _sysctl(name: str, ctype):
+    global _libc
+    try:
+        if _libc is None:
+            _libc = ctypes.CDLL(ctypes.util.find_library("c"))
+        v = ctype()
+        size = ctypes.c_size_t(ctypes.sizeof(v))
+        if _libc.sysctlbyname(name.encode(), ctypes.byref(v), ctypes.byref(size), None, 0) == 0:
+            return v
+    except Exception:
+        pass
+    return None
+
+
+class _XswUsage(ctypes.Structure):
+    _fields_ = [("total", ctypes.c_uint64), ("avail", ctypes.c_uint64), ("used", ctypes.c_uint64),
+                ("pagesize", ctypes.c_uint32), ("encrypted", ctypes.c_bool)]
+
+
+def status() -> dict:
+    """{"pressure": normal|warning|critical, "total", "used", "swap_used", "swap_total", "disk_free"}.
+    Reads kernel counters directly (no programs started), so it still works when the machine is struggling."""
+    mem = core.memory_info()
+    out = {"pressure": "normal", "total": mem.get("total", 0), "used": mem.get("used", 0),
+           "swap_used": 0, "swap_total": 0, "disk_free": None}
+    try:
+        from . import monitor
+        out["disk_free"] = monitor.disk()["free"]
+    except Exception:
+        pass
+    if core.OS == "mac":
+        lvl = _sysctl("kern.memorystatus_vm_pressure_level", ctypes.c_int)
+        if lvl is not None:
+            out["pressure"] = {1: "normal", 2: "warning", 4: "critical"}.get(lvl.value, "normal")
+        sw = _sysctl("vm.swapusage", _XswUsage)
+        if sw is not None:
+            out["swap_used"], out["swap_total"] = int(sw.used), int(sw.total)
+    elif core.OS == "linux":
+        try:
+            kv = {}
+            for line in Path("/proc/meminfo").read_text().splitlines():
+                k, v = line.split(":", 1)
+                kv[k] = int(v.split()[0]) * 1024
+            out["swap_total"] = kv.get("SwapTotal", 0)
+            out["swap_used"] = kv.get("SwapTotal", 0) - kv.get("SwapFree", 0)
+            avail = kv.get("MemAvailable", kv.get("MemFree", 0)) / max(1, kv.get("MemTotal", 1))
+            some = 0.0
+            p = Path("/proc/pressure/memory")
+            if p.exists():
+                m = re.search(r"some avg10=([\d.]+)", p.read_text())
+                some = float(m.group(1)) if m else 0.0
+            out["pressure"] = "critical" if avail < 0.05 or some > 40 else "warning" if avail < 0.12 or some > 10 else "normal"
+        except Exception:
+            pass
+    else:
+        try:
+            class MEMSTAT(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                            ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                            ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                            ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                            ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+            m = MEMSTAT()
+            m.dwLength = ctypes.sizeof(m)
+            ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
+            out["swap_total"] = max(0, m.ullTotalPageFile - m.ullTotalPhys)
+            out["swap_used"] = max(0, (m.ullTotalPageFile - m.ullAvailPageFile) - (m.ullTotalPhys - m.ullAvailPhys))
+            commit = 1 - m.ullAvailPageFile / max(1, m.ullTotalPageFile)
+            out["pressure"] = "critical" if commit > 0.95 else "warning" if commit > 0.85 else "normal"
+        except Exception:
+            pass
+    out["swap_risk"] = swap_risk(out)
+    return out
+
+
+def swap_risk(st: dict) -> bool:
+    """True when memory is overflowing into swap but the disk has little room left for it."""
+    df = st.get("disk_free")
+    return df is not None and df < SWAP_RESERVE and (st.get("swap_used", 0) > GB or st.get("pressure") != "normal")
+
+
+# --------------------------------------------------------------------------- #
+# Who is using the memory
+# --------------------------------------------------------------------------- #
+
+_last_scan: dict[str, dict] = {}
+
+
+def _mem_value(text: str) -> int:
+    m = re.match(r"([\d.]+)([BKMGT]?)", text.strip().upper())
+    if not m:
+        return 0
+    return int(float(m.group(1)) * {"": 1, "B": 1, "K": 1024, "M": MB, "G": GB, "T": 1024 * GB}[m.group(2)])
+
+
+def _app_of(path: str) -> str | None:
+    """The outermost .app bundle a program belongs to (helpers are grouped under their app)."""
+    m = re.match(r"(.*?\.app)(/|$)", path)
+    return m.group(1) if m else None
+
+
+def _mac_processes() -> list[dict]:
+    me = os.getuid()
+    top = subprocess.run(["top", "-l", "1", "-o", "mem", "-n", "200", "-stats", "pid,mem"],
+                         capture_output=True, text=True, timeout=20).stdout
+    mem = {}
+    seen_header = False
+    for line in top.splitlines():
+        if line.strip().startswith("PID"):
+            seen_header = True
+            continue
+        if seen_header:
+            parts = line.split()
+            if len(parts) >= 2 and parts[0].isdigit():
+                mem[int(parts[0])] = _mem_value(parts[1])
+    ps = subprocess.run(["ps", "-axo", "pid=,uid=,lstart=,comm="], capture_output=True, text=True, timeout=20).stdout
+    procs = []
+    for line in ps.splitlines():
+        m = re.match(r"\s*(\d+)\s+(\d+)\s+(\w{3} \w{3}\s+\d+ [\d:]+ \d{4})\s+(.*)$", line)
+        if not m:
+            continue
+        pid, uid, start, path = int(m.group(1)), int(m.group(2)), m.group(3), m.group(4)
+        if pid in mem:
+            procs.append({"pid": pid, "uid": uid, "start": start, "path": path, "mem": mem[pid], "mine": uid == me})
+    return procs
+
+
+def _generic_processes() -> list[dict]:
+    """Linux and Windows: resident memory per process."""
+    procs = []
+    if core.OS == "linux":
+        me = os.getuid()
+        for d in Path("/proc").iterdir():
+            if not d.name.isdigit():
+                continue
+            try:
+                status_txt = (d / "status").read_text()
+                rss = int(re.search(r"VmRSS:\s+(\d+)", status_txt).group(1)) * 1024
+                uid = int(re.search(r"Uid:\s+(\d+)", status_txt).group(1))
+                exe = os.readlink(d / "exe") if (d / "exe").exists() else (d / "comm").read_text().strip()
+                start = (d / "stat").read_text().split()[21]
+                procs.append({"pid": int(d.name), "uid": uid, "start": start, "path": exe, "mem": rss, "mine": uid == me})
+            except (OSError, AttributeError, IndexError, ValueError):
+                continue
+    elif core.OS == "windows":
+        out = subprocess.run(["powershell", "-NoProfile", "-Command",
+                              "Get-Process -IncludeUserName -ErrorAction SilentlyContinue | Where-Object { $_.UserName -eq \"$env:USERDOMAIN\\$env:USERNAME\" } | "
+                              "ForEach-Object { \"$($_.Id)`t$($_.WorkingSet64)`t$($_.StartTime.Ticks)`t$($_.Path)`t$($_.ProcessName)\" }"],
+                             capture_output=True, text=True, timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+        for line in out.splitlines():
+            f = line.split("\t")
+            if len(f) >= 5 and f[0].isdigit():
+                procs.append({"pid": int(f[0]), "uid": 0, "start": f[2], "path": f[3] or f[4], "mem": int(f[1] or 0), "mine": True})
+    return procs
+
+
+def top_apps(limit: int = 15) -> list[dict]:
+    """Apps (helpers grouped) and other programs of this user, biggest first."""
+    procs = _mac_processes() if core.OS == "mac" else _generic_processes()
+    groups: dict[str, dict] = {}
+    own = {os.getpid(), os.getppid()}
+    for p in procs:
+        name_from_path = os.path.basename(p["path"].rstrip("/")) or p["path"]
+        app = _app_of(p["path"]) if core.OS == "mac" else None
+        key = app or (p["path"] if core.OS != "mac" else f"proc:{p['pid']}")
+        name = os.path.basename(app)[:-4] if app else name_from_path
+        protected = (not p["mine"] or p["pid"] in own or name in PROTECTED_NAMES or name_from_path in PROTECTED_NAMES
+                     or (not app and p["path"].startswith(SYSTEM_DIRS)) or (app or "").startswith("/System/"))
+        g = groups.setdefault(key, {"id": key, "name": name, "app": app, "mem": 0, "pids": [], "protected": False})
+        g["mem"] += p["mem"]
+        g["pids"].append({"pid": p["pid"], "start": p["start"]})
+        g["protected"] = g["protected"] or protected
+    out = sorted(groups.values(), key=lambda g: -g["mem"])[:limit]
+    _last_scan.clear()
+    for g in out:
+        _last_scan[g["id"]] = g
+    return [{k: v for k, v in g.items() if k != "pids"} | {"processes": len(g["pids"])} for g in out]
+
+
+# --------------------------------------------------------------------------- #
+# Free up memory: quit what the user ticked
+# --------------------------------------------------------------------------- #
+
+def _still_same(pid: int, start: str) -> bool:
+    """The pid still belongs to the same program (pids get reused)."""
+    try:
+        if core.OS == "mac":
+            out = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True, timeout=10).stdout
+            return " ".join(out.split()) == " ".join(start.split())
+        if core.OS == "linux":
+            return Path(f"/proc/{pid}/stat").read_text().split()[21] == start
+        return True  # Windows: checked by Stop-Process against the same pid moments later
+    except Exception:
+        return False
+
+
+def quit_apps(ids: list[str], wait: float = 8.0) -> dict:
+    """Quit the chosen apps from the last scan. Apps are asked to quit normally, so they
+    can save; other programs get a polite terminate signal. Returns memory before and after."""
+    before = status()
+    done, refused = [], []
+    for i in ids:
+        g = _last_scan.get(i)
+        if not g or g["protected"]:
+            refused.append(i)
+            continue
+        if core.OS == "mac" and g["app"]:
+            info = {}
+            try:
+                import plistlib
+                with open(os.path.join(g["app"], "Contents", "Info.plist"), "rb") as f:
+                    info = plistlib.load(f)
+            except Exception:
+                pass
+            bid = info.get("CFBundleIdentifier")
+            if bid and re.fullmatch(r"[\w.-]+", bid):
+                subprocess.run(["osascript", "-e", f'tell application id "{bid}" to quit'], capture_output=True, timeout=30)
+                done.append(g["name"])
+                continue
+        for p in g["pids"]:
+            if not _still_same(p["pid"], p["start"]):
+                continue
+            try:
+                if core.OS == "windows":
+                    subprocess.run(["taskkill", "/PID", str(p["pid"])], capture_output=True, timeout=15,
+                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                else:
+                    os.kill(p["pid"], signal.SIGTERM)
+            except (OSError, subprocess.SubprocessError):
+                pass
+        done.append(g["name"])
+    deadline = time.time() + wait
+    while time.time() < deadline and done:
+        time.sleep(1)
+    after = status()
+    return {"quit": done, "refused": refused, "before": before, "after": after,
+            "freed": max(0, before["used"] - after["used"])}
+
+
+# --------------------------------------------------------------------------- #
+# Restarts caused by running out of memory (macOS)
+# --------------------------------------------------------------------------- #
+
+def recent_memory_restarts(days: int = 7) -> dict:
+    """Count recent memory emergencies and watchdog restarts from the system's own reports."""
+    out = {"jetsam": 0, "restarts": 0, "last": None}
+    if core.OS != "mac":
+        return out
+    cutoff = time.time() - days * 86400
+    for d in ("/Library/Logs/DiagnosticReports", "/Library/Logs/DiagnosticReports/Retired"):
+        try:
+            for e in os.scandir(d):
+                try:
+                    mt = e.stat().st_mtime
+                except OSError:
+                    continue
+                if mt < cutoff:
+                    continue
+                if e.name.startswith("JetsamEvent"):
+                    out["jetsam"] += 1
+                    out["last"] = max(out["last"] or 0, mt)
+                elif e.name.startswith(("ResetCounter", "panic-full", "Kernel")):
+                    out["restarts"] += 1
+                    out["last"] = max(out["last"] or 0, mt)
+        except OSError:
+            continue
+    return out
