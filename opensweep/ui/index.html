@@ -379,6 +379,8 @@ aside{background:color-mix(in srgb,var(--paper-2) 55%,var(--paper))}
 .kv div:nth-child(odd){color:var(--ink-3);font:12px var(--mono);text-transform:uppercase;letter-spacing:.1em;padding-top:13px}
 .kv .lnk{all:unset;cursor:pointer;color:var(--accent);border-bottom:1px solid color-mix(in srgb,var(--accent) 40%,transparent)}
 .kv .lnk:hover{border-color:var(--accent)}
+.winbtns{display:flex;gap:8px;margin:12px 22px 0}
+.winbtns .btn{flex:1;justify-content:center;padding:6px 8px;font-size:12.5px;font-weight:500;border-radius:8px}
 .stage-opt{display:flex;align-items:center;gap:10px;justify-content:center;margin:0 0 6px;font:12.5px var(--mono);color:var(--ink-2)}
 @media (prefers-reduced-motion:reduce){.orb *,.scan::before{animation:none!important}}
 
@@ -416,6 +418,7 @@ aside{background:color-mix(in srgb,var(--paper-2) 55%,var(--paper))}
   <div id="upd"></div>
   <div class="gauge" id="gauge"></div>
   <div class="theme" id="theme"><button data-t="auto">Auto</button><button data-t="light">Light</button><button data-t="dark">Dark</button></div>
+  <div class="winbtns"><button class="btn line" id="minBtn" style="display:none" title="Minimize the window (⌘M)">Minimize</button><button class="btn line" id="quitBtn" title="Quit OpenSweep (⌘Q). Low-space alerts keep working in the background.">Quit</button></div>
   <div class="colophon"><button class="txt" id="aboutLink" style="font:inherit">About OpenSweep</button><br>By Xtreme Technologies<br>Free software, MIT licence.<br>Runs locally. Only GitHub is asked about updates.</div>
 </aside>
 <main id="main"></main>
@@ -977,10 +980,16 @@ async function memoryApps(m){
       <td style="width:42px"><span class="badge sm ${a.protected?"mute":""}">${ic(a.app?"apps":"memory")}</span></td>
       <td><span class="t">${esc(a.name)}</span><span class="p">${a.processes>1?a.processes+" processes":"1 process"}${a.app||a.protected?"":" · no window: unsaved work in it may be lost"}</span><div class="bar ${i===0?"hot":""}" style="width:${a.mem/max*100}%"></div></td>
       <td class="r hide-sm">${a.protected?'<span class="tag">system</span>':""}</td><td class="r sz">${fmt(a.mem)}</td></tr>`).join("")}</tbody></table></section>
-    <div class="rail"><span class="sum" id="sum"></span><button class="btn hot" id="free" disabled>${ic("memory")} Free up memory</button></div>`;
+    <div class="rail"><span class="sum" id="sum"></span><div class="row">${OSN==="mac"?`<button class="btn line" id="purge" title="Runs macOS’s purge tool; asks for your Mac password">${ic("refresh")} Clear memory cache</button>`:""}<button class="btn hot" id="free" disabled>${ic("memory")} Free up memory</button></div></div>`;
   const sel=()=>[...$("#out").querySelectorAll("input[data-i]:checked")].map(x=>apps[x.dataset.i]);
   const upd=()=>{ const s=sel(); $("#sum").innerHTML=s.length?`<b>${fmt(s.reduce((a,x)=>a+x.mem,0))}</b> in ${s.length} selected`:"Tick apps to quit"; $("#free").disabled=!s.length; };
   $("#out").querySelectorAll("input[data-i]").forEach(x=>x.onchange=upd); upd();
+  $("#purge")&&($("#purge").onclick=async()=>{
+    if(!await ask(`<h3>Clear the memory cache?</h3><p>macOS will ask for your Mac password, then clear memory it’s holding as cache. It frees memory straight away, but the system refills the cache as you work, so it helps for a moment. Quitting apps you don’t need is what keeps memory free.</p>`,"Clear cache")) return;
+    const r=await runJob("/api/memory/clear_cache",{},$("#out")); if(!r){ setTimeout(()=>memory($("#page")),2500); return; }
+    const [pl]=PRESS[r.after.pressure]||PRESS.normal;
+    $("#out").innerHTML=`<div class="result"><p class="kicker">Cache cleared</p><div class="big">${big(r.freed)}</div><p class="lede" style="margin:14px 0 0">freed. Memory pressure is now <b>${pl.toLowerCase()}</b>.</p></div>`;
+    setTimeout(()=>memory($("#page")),4000); });
   $("#free").onclick=async()=>{ const s=sel(); const bg=s.filter(a=>!a.app);
     if(!await ask(`<h3>Quit ${s.length===1?esc(s[0].name):s.length+" apps"}?</h3><p>${s.map(a=>esc(a.name)).join(", ")}.</p><p>Apps are asked to quit normally, so they can save your work first.${bg.length?` <b>${bg.map(a=>esc(a.name)).join(", ")}</b> ${bg.length===1?"has":"have"} no window, so ${bg.length===1?"it is":"they are"} stopped directly and unsaved work in ${bg.length===1?"it":"them"} may be lost.`:""}</p>`,"Quit and free memory",true)) return;
     const r=await runJob("/api/memory/quit",{ids:s.map(a=>a.id)},$("#out")); if(!r) return;
@@ -1091,7 +1100,11 @@ async function about(m){
 /* ------------------------------------------------------------ boot */
 refreshGauge(); refreshUpdate();
 $("#ver").onclick=()=>go("about"); $("#ver").onkeydown=e=>{ if(e.key==="Enter") go("about"); };
-$("#aboutLink").onclick=()=>go("about"); setInterval(refreshUpdate,5*60*1000);
+$("#aboutLink").onclick=()=>go("about");
+api("/api/app").then(a=>{ if(a.window) $("#minBtn").style.display=""; }).catch(()=>{});
+$("#minBtn").onclick=()=>api("/api/app/minimize",{}).catch(e=>toast(e.message));
+$("#quitBtn").onclick=async()=>{ try{ await api("/api/app/quit",{}); }catch{}
+  document.body.innerHTML='<main style="display:grid;place-items:center;height:100vh;grid-column:1/-1;text-align:center"><div><h1>OpenSweep has quit.</h1><p class="lede">Low-space alerts keep working in the background. You can close this tab.</p></div></main>'; }; setInterval(refreshUpdate,5*60*1000);
 let start="home"; try{ start=localStorage.getItem("os.page")||"home" }catch{}
 // Deep links: #net opens a page, #net!run also starts its main action.
 const [hPage,hAct]=location.hash.slice(1).split("!");

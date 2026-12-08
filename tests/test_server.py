@@ -64,6 +64,21 @@ class TestServer(unittest.TestCase):
                 self.assertEqual(st, 400, bad)
         op.assert_called_once_with("https://github.com/xtuae/opensweep/releases")
 
+    def test_app_window_endpoints(self):
+        from unittest import mock
+        st, data, _ = self.req("GET", "/api/app")
+        self.assertEqual(json.loads(data), {"window": False})
+        st, _, _ = self.req("POST", "/api/app/minimize", {})
+        self.assertEqual(st, 409)  # no native window in tests / browser mode
+        with mock.patch.object(server, "_quit") as q:
+            st, _, _ = self.req("POST", "/api/app/quit", {})
+            self.assertEqual(st, 200)
+            import time as _t
+            _t.sleep(0.2)
+        q.assert_called_once()
+        st, _, _ = self.req("POST", "/api/app/quit", {}, token=False)
+        self.assertEqual(st, 401)
+
     def test_api_requires_token(self):
         for method, path in [("GET", "/api/system"), ("POST", "/api/clean/junk"), ("POST", "/api/trash")]:
             st, _, _ = self.req(method, path, body={} if method == "POST" else None, token=False)

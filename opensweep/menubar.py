@@ -285,7 +285,7 @@ def _run_mac(monitor_loop) -> None:
             ucc = WKUserContentController.alloc().init()
             ucc.addScriptMessageHandler_name_(self, "opensweep")
             cfg.setUserContentController_(ucc)
-            self.web = WKWebView.alloc().initWithFrame_configuration_(NSMakeRect(0, 0, 330, 500), cfg)
+            self.web = WKWebView.alloc().initWithFrame_configuration_(NSMakeRect(0, 0, 330, 520), cfg)
             try:
                 self.web.setValue_forKey_(False, "drawsBackground")
             except Exception:
@@ -295,7 +295,7 @@ def _run_mac(monitor_loop) -> None:
             vc = NSViewController.alloc().init()
             vc.setView_(self.web)
             self.popover.setContentViewController_(vc)
-            self.popover.setContentSize_(NSMakeSize(330, 500))
+            self.popover.setContentSize_(NSMakeSize(330, 520))
             self.last_title = None
             NSTimer.scheduledTimerWithTimeInterval_target_selector_userInfo_repeats_(2.0, self, "tick:", None, True)
             self.sync()
@@ -404,6 +404,11 @@ def _run_mac(monitor_loop) -> None:
             if action == "open":
                 self.popover.performClose_(None)
                 threading.Thread(target=open_app, args=(page,), daemon=True).start()
+            elif action == "quit":
+                # A normal exit: launchd won't restart it; it comes back at the next login
+                # or the next time OpenSweep is opened.
+                self.popover.performClose_(None)
+                NSApplication.sharedApplication().terminate_(None)
 
     app = NSApplication.sharedApplication()
     app.setActivationPolicy_(NSApplicationActivationPolicyAccessory)  # no Dock icon

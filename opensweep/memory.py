@@ -284,6 +284,26 @@ def quit_apps(ids: list[str], wait: float = 8.0) -> dict:
             "freed": max(0, before["used"] - after["used"])}
 
 
+def clear_cache() -> dict:
+    """Clear the system's memory cache with macOS's own `purge` tool.
+
+    It needs an administrator: macOS shows its standard password prompt and the user
+    types the password there (OpenSweep never sees it). This frees cached memory at once;
+    the system refills the cache as files are used again, so it helps for a moment.
+    Quitting apps is what keeps memory free."""
+    if core.OS != "mac":
+        raise RuntimeError("Clearing the memory cache is only available on macOS")
+    before = status()
+    r = subprocess.run(["osascript", "-e", 'do shell script "/usr/sbin/purge" with administrator privileges'],
+                       capture_output=True, text=True, timeout=180)
+    if r.returncode != 0:
+        if "-128" in r.stderr or "canceled" in r.stderr.lower():
+            raise RuntimeError("Cancelled. Nothing was changed.")
+        raise RuntimeError(r.stderr.strip() or "macOS couldn't clear the memory cache")
+    after = status()
+    return {"before": before, "after": after, "freed": max(0, before["used"] - after["used"])}
+
+
 # --------------------------------------------------------------------------- #
 # Restarts caused by running out of memory (macOS)
 # --------------------------------------------------------------------------- #

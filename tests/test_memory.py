@@ -85,6 +85,29 @@ class TestApps(Base):
         self.assertFalse(memory.swap_risk({"disk_free": 3 * GB, "swap_used": 0, "pressure": "normal"}))
 
 
+class TestClearCache(Base):
+    def test_only_on_mac(self):
+        with mock.patch.object(core, "OS", "windows"):
+            with self.assertRaises(RuntimeError):
+                memory.clear_cache()
+
+    def test_uses_macos_password_prompt_and_reports_freed(self):
+        st = iter([{"used": 6 * GB, "pressure": "warning"}, {"used": 5 * GB, "pressure": "normal"}])
+        with mock.patch.object(memory, "status", side_effect=lambda: next(st)), \
+                mock.patch.object(memory.subprocess, "run", return_value=mock.Mock(returncode=0, stderr="")) as run:
+            r = memory.clear_cache()
+        cmd = run.call_args[0][0]
+        self.assertEqual(cmd[0], "osascript")
+        self.assertIn("with administrator privileges", cmd[-1])  # macOS asks; OpenSweep never sees the password
+        self.assertEqual(r["freed"], GB)
+
+    def test_cancel_is_friendly(self):
+        with mock.patch.object(memory, "status", return_value={"used": 6 * GB, "pressure": "normal"}), \
+                mock.patch.object(memory.subprocess, "run", return_value=mock.Mock(returncode=1, stderr="User canceled. (-128)")):
+            with self.assertRaisesRegex(RuntimeError, "Cancelled"):
+                memory.clear_cache()
+
+
 class TestGuard(Base):
     def guard(self, pressure="normal", swap_risk=False, now=1_000_000.0, **settings):
         sent = []

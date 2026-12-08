@@ -148,6 +148,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, core.list_startup())
             if path == "/api/update":
                 return self._send(200, updater.status())
+            if path == "/api/app":
+                return self._send(200, {"window": _window is not None})
             if path == "/api/memory/status":
                 return self._send(200, {**memory.status(), "temp": temperature.read(),
                                         "restarts": memory.recent_memory_restarts()})
@@ -185,6 +187,16 @@ class Handler(BaseHTTPRequestHandler):
                                                          b.get("root"), float(b.get("min_kb", 512)))})
             if path == "/api/scan/space":
                 return self._send(200, {"job": start_job("space", core.space_lens, b.get("path"))})
+            if path == "/api/app/quit":
+                threading.Thread(target=_quit, daemon=True).start()
+                return self._send(200, {"ok": True})
+            if path == "/api/app/minimize":
+                if _window is None:
+                    return self._send(409, {"error": "Not running in its own window"})
+                _window.minimize()
+                return self._send(200, {"ok": True})
+            if path == "/api/memory/clear_cache":
+                return self._send(200, {"job": start_job("memcache", lambda progress=None, cancel=None: memory.clear_cache())})
             if path == "/api/memory/quit":
                 ids = [str(x) for x in b.get("ids", [])][:30]
                 return self._send(200, {"job": start_job("memquit", lambda progress=None, cancel=None: memory.quit_apps(ids))})
@@ -325,7 +337,7 @@ def _write_app_info(port: int) -> None:
 
 
 def _quit() -> None:
-    """Close the app (used after an update has been put in place)."""
+    """Close the app window and stop its server (Quit button, or after an update is in place)."""
     time.sleep(0.5)
     if _window is not None:
         try:
