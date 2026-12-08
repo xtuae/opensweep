@@ -397,16 +397,70 @@ def _run_mac(monitor_loop) -> None:
             try:
                 body = message.body()
                 action, page = str(body["action"]), str(body["page"])
+                item_id = str(body.get("id", "") or "")
             except Exception:
                 return
             if action == "open":
                 self.popover.performClose_(None)
                 threading.Thread(target=open_app, args=(page,), daemon=True).start()
+            elif action == "memsheet":
+                threading.Thread(target=mem_list, daemon=True).start()
+            elif action == "memquit" and item_id:
+                threading.Thread(target=mem_quit, args=(item_id,), daemon=True).start()
+            elif action == "purge":
+                threading.Thread(target=mem_purge, daemon=True).start()
             elif action == "quit":
                 # A normal exit: launchd won't restart it; it comes back at the next login
                 # or the next time OpenSweep is opened.
                 self.popover.performClose_(None)
                 NSApplication.sharedApplication().terminate_(None)
+
+    # Helpers for the Refresh memory sheet. Plain functions, not methods: PyObjC would
+    # treat methods on the controller as Objective-C selectors.
+    def js(code):
+        AppHelper.callAfter(lambda: ctl.web.evaluateJavaScript_completionHandler_(code, None))
+
+    def mem_list():
+        """The panel's Refresh memory sheet: the biggest apps you can quit."""
+        from . import memory
+        try:
+            st = memory.status(light=True)
+            apps = [a for a in memory.top_apps(15) if not a["protected"]][:5]
+            js("window.showMem(" + json.dumps({"pressure": st["pressure"], "used": st["used"],
+                                                    "total": st["total"], "apps": apps}) + ")")
+        except Exception as e:
+            js("window.memResult(" + json.dumps(f"Couldn't read memory: {e}") + ")")
+
+    def mem_quit(item_id):
+        from . import memory
+        try:
+            r = memory.quit_apps([item_id])
+            parts = []
+            if r["quit"]:
+                parts.append(f"Quit {', '.join(r['quit'])}, freeing {short(r['freed'])}.")
+            if r["still_open"]:
+                parts.append(f"{', '.join(r['still_open'])} is still open, maybe asking whether to save.")
+            if r["needs_permission"]:
+                parts.append(f"macOS didn't let OpenSweep quit {', '.join(r['needs_permission'])}. "
+                             "Allow it in System Settings › Privacy & Security › Automation.")
+            if r["refused"]:
+                parts.append("That app changed or is protected; refresh and try again.")
+            msg = " ".join(parts) or "Nothing changed."
+        except Exception as e:
+            msg = f"Couldn't quit it: {e}"
+        js("window.memResult(" + json.dumps(msg) + ")")
+        mem_list()
+
+    def mem_purge():
+        from . import memory
+        try:
+            r = memory.clear_cache()
+            msg = f"Cache cleared: {short(r['freed'])} more memory available right now."
+        except Exception as e:
+            msg = str(e)
+        js("window.memResult(" + json.dumps(msg) + ")")
+        mem_list()
+
 
     app = NSApplication.sharedApplication()
     app.setActivationPolicy_(NSApplicationActivationPolicyAccessory)  # no Dock icon
@@ -417,7 +471,9 @@ def _run_mac(monitor_loop) -> None:
         def run_test():
             time.sleep(3)
             AppHelper.callAfter(lambda: ctl.toggle_(ctl.item.button()) if ctl.item else None)
-            time.sleep(4)
+            time.sleep(3)
+            mem_list()   # fill the Refresh memory sheet too
+            time.sleep(3)
             result = {}
 
             def read():
@@ -432,7 +488,8 @@ def _run_mac(monitor_loop) -> None:
                     "[document.getElementById('verdict').textContent, document.getElementById('drives').innerText,"
                     " document.getElementById('mem').textContent + document.getElementById('memp').textContent,"
                     " document.getElementById('cpu').textContent, document.getElementById('temp').textContent,"
-                    " document.getElementById('down').textContent, document.getElementById('swapw').textContent].join(' | ')", got)
+                    " document.getElementById('down').textContent, document.getElementById('swapw').textContent,"
+                    " document.getElementById('freemem').textContent, document.querySelectorAll('#mlist .mrow').length + ' rows'].join(' | ')", got)
             AppHelper.callAfter(read)
         threading.Thread(target=run_test, daemon=True).start()
 

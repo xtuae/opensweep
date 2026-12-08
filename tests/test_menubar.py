@@ -67,6 +67,19 @@ class TestMenubar(unittest.TestCase):
         for f in ("quick.html", "menubar.png", "menubar@2x.png", "tray.png"):
             self.assertTrue((menubar.UI_DIR / f).exists(), f)
 
+    def test_controller_methods_follow_pyobjc_rules(self):
+        """Methods on the Objective-C controller become selectors. One that doesn't end in "_"
+        must take no arguments, or the whole background watcher crashes at start-up."""
+        import ast
+        tree = ast.parse((Path(menubar.__file__)).read_text())
+        ctl = next(n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == "Controller")
+        for fn in [n for n in ctl.body if isinstance(n, ast.FunctionDef)]:
+            args = len(fn.args.args) - 1 - len(fn.args.defaults)  # required arguments, minus self
+            if fn.name.endswith("_"):
+                self.assertEqual(args, fn.name.count("_"), fn.name)
+            else:
+                self.assertEqual(args, 0, f"{fn.name} takes arguments but isn't a selector name")
+
     def test_falls_back_without_gui_libraries(self):
         ran = []
         with mock.patch.object(menubar, "available", return_value=False):

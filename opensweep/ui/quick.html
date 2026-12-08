@@ -57,6 +57,20 @@ button{font:600 12.5px var(--sans);border-radius:9px;padding:8px 10px;cursor:poi
 button:hover{border-color:var(--accent);color:var(--accent)}
 button.hot{background:var(--accent-strong);border-color:var(--accent-strong);color:#fff}
 button.hot:hover{filter:brightness(1.08);color:#fff}
+.sheet{position:fixed;inset:0;background:var(--bg);padding:14px 14px 12px;overflow:auto;z-index:5}
+.sh-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.sh-top b{font:600 16px var(--serif)}
+.x{border:0;background:transparent;color:var(--ink-2);font-size:14px;padding:4px 6px;cursor:pointer}
+.x:hover{color:var(--ink)}
+.sh-sub{font-size:12px;color:var(--ink-2);margin-bottom:10px}
+.mrow{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:7px 0}
+.mrow+.mrow{border-top:1px solid var(--rule)}
+.mrow b{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mrow small{display:block;font:10.5px var(--mono);color:var(--ink-3)}
+.mrow .sz{font:12px var(--mono);color:var(--ink-2)}
+.mrow button{padding:5px 10px;font-size:12px}
+.mrow button.sure{background:var(--danger);border-color:var(--danger);color:#fff}
+.sh-res{font-size:12.5px;line-height:1.45;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:9px 11px;margin-bottom:8px}
 .foot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font:10.5px var(--mono);color:var(--ink-3)}
 .foot a{color:var(--ink-3);text-decoration:none;cursor:pointer}
 .foot a:hover{color:var(--accent)}
@@ -78,8 +92,16 @@ button.hot:hover{filter:brightness(1.08);color:#fff}
   <div class="card swapline" id="swapw" style="display:none"></div>
   <div class="card net"><div class="lbl" style="margin-right:auto">Network</div><div><span class="a">↓</span><span class="v" id="down">—</span></div><div><span class="a">↑</span><span class="v" id="up">—</span></div></div>
   <div class="card rec" id="rec" style="display:none"><span class="d"></span><b id="rect"></b><p id="recp"></p></div>
-  <div class="btns"><button class="hot" data-a="open" data-p="home!run">Smart Scan</button><button data-a="open" data-p="memory" id="freemem">Free up memory</button></div>
+  <div class="btns"><button class="hot" data-a="open" data-p="home!run">Smart Scan</button><button data-a="memsheet" id="freemem">Refresh memory</button></div>
   <div class="foot"><span id="upd">Live</span><span><a data-a="open" data-p="">Open</a> · <a data-a="open" data-p="care">Settings</a> · <a data-a="quit" title="Hides this icon and stops alerts until you open OpenSweep or log in again">Quit</a></span></div>
+</div>
+<div class="sheet" id="sheet" hidden>
+  <div class="sh-top"><b>Refresh memory</b><button class="x" data-a="closesheet" aria-label="Close">✕</button></div>
+  <div class="sh-sub" id="mstate">Looking at what’s using memory…</div>
+  <div class="card" id="mlist"></div>
+  <div class="sh-res" id="mres" hidden></div>
+  <div class="btns" style="grid-template-columns:1fr"><button data-a="purge" id="purgeBtn" title="macOS asks for your password">Clear memory cache</button></div>
+  <div class="foot"><span>Apps quit normally, so they can save first.</span><a data-a="open" data-p="memory">More</a></div>
 </div>
 <script>
 const $=id=>document.getElementById(id);
@@ -87,8 +109,20 @@ const fmt=b=>{ if(!b) return "0 B"; const u=["B","KB","MB","GB","TB"], i=Math.mi
 const rate=b=>b==null?"—":fmt(b)+"/s";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const VERD={good:"Good",attention:"Worth a look",act:"Needs attention"};
-const send=(a,p)=>{ try{ window.webkit.messageHandlers.opensweep.postMessage({action:a,page:p||""}); }catch(e){} };
-document.addEventListener("click",e=>{ const t=e.target.closest("[data-a]"); if(t) send(t.dataset.a,t.dataset.p); });
+const send=(a,p,id)=>{ try{ window.webkit.messageHandlers.opensweep.postMessage({action:a,page:p||"",id:id||""}); }catch(e){} };
+const sheet=$("sheet");
+document.addEventListener("click",e=>{ const t=e.target.closest("[data-a]"); if(!t) return; const a=t.dataset.a;
+  if(a==="memsheet"){ sheet.hidden=false; $("mres").hidden=true; $("mstate").textContent="Looking at what’s using memory…"; $("mlist").innerHTML=""; send("memsheet"); return; }
+  if(a==="closesheet"){ sheet.hidden=true; return; }
+  if(a==="memquit"){
+    if(t.dataset.bg&&!t.classList.contains("sure")){ t.classList.add("sure"); t.textContent="Sure?"; t.title="It has no window, so unsaved work in it may be lost"; return; }
+    t.disabled=true; t.textContent="Quitting…"; send("memquit","",t.dataset.id); return; }
+  if(a==="purge"){ t.disabled=true; t.textContent="Waiting for your password…"; send("purge"); return; }
+  send(a,t.dataset.p); });
+const PR={normal:"Memory pressure is normal",warning:"Memory is running low",critical:"Memory is almost full"};
+window.showMem=d=>{ $("mstate").textContent=`${PR[d.pressure]||""} · ${fmt(d.used)} of ${fmt(d.total)} in use`;
+  $("mlist").innerHTML=d.apps.length?d.apps.map(a=>`<div class="mrow"><div><b>${esc(a.name)}</b><small>${!a.app?"no window":a.processes>1?a.processes+" processes":"1 process"}</small></div><span class="sz">${fmt(a.mem)}</span><button data-a="memquit" data-id="${esc(a.id)}" ${a.app?"":'data-bg="1"'}>${a.app?"Quit":"Stop"}</button></div>`).join(""):'<div class="sh-sub">Nothing you can quit is using much memory.</div>'; };
+window.memResult=t=>{ const r=$("mres"); r.hidden=false; r.textContent=t; const b=$("purgeBtn"); b.disabled=false; b.textContent="Clear memory cache"; };
 let REC=null; $("rec").onclick=()=>REC&&send("open",REC.page||"");
 window.update=d=>{
   if(d.drives) $("drives").innerHTML=d.drives.map(x=>`<div class="drive"><b>${esc(x.name)}</b><span>${fmt(x.free)} free of ${fmt(x.total)}</span><div class="bar ${x.level}"><i style="width:${(100-x.free_percent).toFixed(1)}%"></i></div></div>`).join("");
