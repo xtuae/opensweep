@@ -34,7 +34,7 @@ from urllib.parse import quote
 
 APP_NAME = "OpenSweep"
 PUBLISHER = "Xtreme Technologies"
-VERSION = "1.4.0"
+VERSION = "1.4.1"
 
 if sys.platform == "darwin":
     OS = "mac"
