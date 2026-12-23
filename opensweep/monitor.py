@@ -235,8 +235,10 @@ def drives(all_drives: bool = True) -> list[dict]:
     return res
 
 
-def trash_size() -> int | None:
-    """Bytes in the Trash / Recycle Bin, or None if it can't be read (e.g. no Full Disk Access)."""
+def trash_size(limit: float | None = None) -> int | None:
+    """Bytes in the Trash / Recycle Bin, or None if it can't be read (e.g. no Full Disk Access)
+    or measuring takes longer than `limit` seconds."""
+    end = time.time() + limit if limit else None
     try:
         if core.OS == "windows":
             return core._win_recycle_bin_info()[0]
@@ -244,8 +246,8 @@ def trash_size() -> int | None:
         if not root.exists():
             return 0
         os.listdir(root)  # raises PermissionError without access
-        return core.tree_size(str(root))[0]
-    except (PermissionError, OSError):
+        return core.tree_size(str(root), (lambda: time.time() > end) if end else None)[0]
+    except (OSError, core.Cancelled):
         return None
 
 
@@ -446,7 +448,8 @@ def _gb(b: int) -> str:
 
 def auto_clean(include_trash: bool, scan=None, clean=None) -> int:
     """Clean the default (safe) junk categories, optionally the Trash. Returns bytes freed."""
-    scan = scan or core.scan_junk
+    # Only look at what would be cleaned: never walk opt-in folders like Xcode's, which can take hours.
+    scan = scan or (lambda: core.scan_junk_within(90, lambda c: c.id == "trash" if include_trash else c.default))
     clean = clean or core.clean_junk
     sel = {}
     for c in scan():
@@ -468,7 +471,7 @@ def check_once(now: float | None = None, measure_disk=None, measure_trash=None, 
     measure_disk = measure_disk or disk
     if measure_others is None:
         measure_others = (lambda: drives(True)[1:]) if s["watch_all_drives"] else (lambda: [])
-    measure_trash = measure_trash or trash_size
+    measure_trash = measure_trash or (lambda: trash_size(limit=30))
     notifier = notifier or notify
     cleaner = cleaner or auto_clean
     st = load_state()
@@ -720,11 +723,11 @@ def run_forever(stop: threading.Event | None = None) -> None:
                 return
             if me and _exe_id() != me:
                 return  # OpenSweep was updated: exit so the new version's watcher takes over
+            _memory_logged(s)   # first, because it's urgent and cheap: a few kernel counters
             if time.time() - last >= s["check_minutes"] * 60:
                 last = time.time()
                 _check_logged(s)
             _updates_logged(s)  # does nothing until a day has passed since the last check
-            _memory_logged(s)   # cheap: two kernel counters, every minute
             stop.wait(60)
     finally:
         _release()
@@ -827,7 +830,9 @@ def set_login_item(on: bool) -> None:
         p = _login_path()
         if on:
             data = plistlib.dumps({"Label": LOGIN_ID, "ProgramArguments": cmd, "RunAtLoad": True,
-                                   "ProcessType": "Background", "LowPriorityIO": True,
+                                   # not "Background"/low-priority: macOS then starves it exactly when
+                                   # the computer is struggling, which is when the alerts matter
+                                   "ProcessType": "Interactive",
                                    # restart it if macOS kills it (e.g. when memory runs out);
                                    # a normal exit (turned off, or handing over after an update) stays down
                                    "KeepAlive": {"SuccessfulExit": False}, "ThrottleInterval": 60})

@@ -119,7 +119,7 @@ def check(progress=None, cancel=None, junk=None, drives=None, trash=None, instal
 
     # Junk
     step(0.2, "Measuring junk")
-    cats = junk if junk is not None else core.scan_junk()
+    cats = junk if junk is not None else core.scan_junk_within(45, lambda c: c.default)
     jsize = sum(c["size"] for c in cats if c.get("default"))
     if jsize >= 2 * GB:
         recs.append(_rec("junk", "warn", f"{core_fmt(jsize)} of junk",
@@ -130,7 +130,7 @@ def check(progress=None, cancel=None, junk=None, drives=None, trash=None, instal
                          "junk", "Review junk", jsize))
 
     # Trash
-    t = trash if trash is not None else monitor.trash_size()
+    t = trash if trash is not None else monitor.trash_size(limit=20)
     if t and t >= s["trash_limit_gb"] * GB:
         recs.append(_rec("trash", "warn", f"The Trash holds {core_fmt(t)}",
                          "Files in the Trash still take up space until it's emptied.", "junk", "Empty it in System junk", t))

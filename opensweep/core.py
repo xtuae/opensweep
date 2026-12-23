@@ -87,7 +87,7 @@ def tree_size(path: str, cancel=None) -> tuple[int, int]:
             with os.scandir(d) as it:
                 for e in it:
                     n += 1
-                    if cancel and n % 2000 == 0 and cancel():
+                    if cancel and n % 200 == 0 and cancel():
                         raise Cancelled()
                     try:
                         if e.is_dir(follow_symlinks=False):
@@ -413,11 +413,24 @@ def _owned_by_me(st) -> bool:
     return not hasattr(os, "getuid") or st.st_uid == os.getuid()
 
 
-def scan_junk(progress=None, cancel=None) -> list[dict]:
-    """Scan every junk category. Returns a JSON-friendly list."""
+def scan_junk_within(seconds: float, want) -> list[dict]:
+    """Background use: scan only the categories `want(category)` accepts and stop when the
+    time is up, returning what was finished. A slow disk must never stall the watcher."""
+    end = time.time() + seconds
+    out = []
+    for cid in [c.id for c in junk_categories() if want(c)]:
+        try:
+            out += scan_junk(cancel=lambda: time.time() > end, only=cid)
+        except Cancelled:
+            break
+    return out
+
+
+def scan_junk(progress=None, cancel=None, only: str | None = None) -> list[dict]:
+    """Scan every junk category (or just one). Returns a JSON-friendly list."""
     now = time.time()
     result = []
-    cats = junk_categories()
+    cats = [c for c in junk_categories() if only in (None, c.id)]
     for i, cat in enumerate(cats):
         if progress:
             progress(i / len(cats), f"Scanning {cat.name}…")

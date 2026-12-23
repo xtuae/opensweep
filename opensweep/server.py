@@ -190,6 +190,12 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/app/quit":
                 threading.Thread(target=_quit, daemon=True).start()
                 return self._send(200, {"ok": True})
+            if path == "/api/app/show":
+                if _window is None:
+                    return self._send(409, {"error": "Not running in its own window"})
+                _window.restore()
+                _window.show()
+                return self._send(200, {"ok": True})
             if path == "/api/app/minimize":
                 if _window is None:
                     return self._send(409, {"error": "Not running in its own window"})
@@ -338,6 +344,10 @@ def _write_app_info(port: int) -> None:
 
 def _quit() -> None:
     """Close the app window and stop its server (Quit button, or after an update is in place)."""
+    try:  # so a copy starting right now (after an update) doesn't hand over to this one
+        (monitor.config_dir() / "app.json").unlink()
+    except OSError:
+        pass
     time.sleep(0.5)
     if _window is not None:
         try:
@@ -398,6 +408,11 @@ def main(argv=None):
         except KeyboardInterrupt:
             pass
         return
+
+    if updater.frozen() and not args.no_browser:
+        from . import menubar
+        if menubar.show_running(args.page if re.fullmatch(r"[a-z]+(!run)?", args.page or "") else ""):
+            return  # already open: that window came to the front
 
     # Keep the background low-space monitor installed and running (or check from here
     # while the app is open, if the user turned background watching off).

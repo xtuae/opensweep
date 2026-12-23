@@ -200,28 +200,49 @@ def _bundle() -> str | None:
     return None
 
 
-def open_app(page: str = "") -> None:
+def show_running(page: str = "") -> bool:
+    """Bring the already open OpenSweep window to the front (at `page`). False if there isn't one."""
     running = app_info()
-    if running and page:
-        # Tell the open window where to go; it polls /api/nav.
+    if not running:
+        return False
+    import urllib.request
+
+    def post(path, body):
+        req = urllib.request.Request(f"http://127.0.0.1:{running['port']}{path}", data=json.dumps(body).encode(),
+                                     headers={"X-Token": running["token"], "Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=5).read()
+    try:
+        post("/api/app/show", {})
+        if page:
+            post("/api/nav", {"page": page})   # the window polls for this
+        return True
+    except Exception:
+        return False
+
+
+def open_command(page: str = "") -> list[str]:
+    """How to start a new OpenSweep window."""
+    args = ["--page", page] if page else []
+    b = _bundle() if core.OS == "mac" else None
+    if b:
+        # -n is essential: the background watcher is the same app, so a plain `open` would
+        # only "activate" the invisible watcher and nothing would appear.
+        cmd = ["open", "-n"]
         try:
-            import urllib.request
-            req = urllib.request.Request(f"http://127.0.0.1:{running['port']}/api/nav", data=json.dumps({"page": page}).encode(),
-                                         headers={"X-Token": running["token"], "Content-Type": "application/json",
-                                                  "Host": f"127.0.0.1:{running['port']}"})
-            urllib.request.urlopen(req, timeout=3).read()
-        except Exception:
+            import pwd
+            if os.environ.get("HOME") and os.environ["HOME"] != pwd.getpwuid(os.getuid()).pw_dir:
+                cmd += ["--env", "HOME=" + os.environ["HOME"]]   # keep test runs in their own folder
+        except (ImportError, KeyError):
             pass
-    args = ["--page", page] if page and not running else []
-    if core.OS == "mac":
-        b = _bundle()
-        if b:
-            subprocess.Popen(["open", b] + (["--args"] + args if args else []))
-            return
-    if running and core.OS != "mac":
-        return  # window already open; it picked up the page above
-    cmd = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, str(Path(__file__).resolve().parents[1] / "run.py")]
-    subprocess.Popen(cmd + args, start_new_session=core.OS != "windows",
+        return cmd + [b] + (["--args"] + args if args else [])
+    exe = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, str(Path(__file__).resolve().parents[1] / "run.py")]
+    return exe + args
+
+
+def open_app(page: str = "") -> None:
+    if show_running(page):
+        return
+    subprocess.Popen(open_command(page), start_new_session=core.OS != "windows",
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
@@ -393,6 +414,11 @@ def _run_mac(monitor_loop) -> None:
                 self.update_title()
                 sampler.refresh_health()
 
+        def applicationShouldHandleReopen_hasVisibleWindows_(self, sender, visible):
+            """Double-clicking OpenSweep while only the watcher runs lands here: open the real app."""
+            threading.Thread(target=open_app, daemon=True).start()
+            return False
+
         def userContentController_didReceiveScriptMessage_(self, ucc, message):
             try:
                 body = message.body()
@@ -465,6 +491,7 @@ def _run_mac(monitor_loop) -> None:
     app = NSApplication.sharedApplication()
     app.setActivationPolicy_(NSApplicationActivationPolicyAccessory)  # no Dock icon
     ctl = Controller.alloc().init().setup()
+    app.setDelegate_(ctl)   # for applicationShouldHandleReopen
 
     selftest = os.environ.get("OPENSWEEP_MENUBAR_SELFTEST")
     if selftest:  # for automated checks: open the quick view, record what it shows, quit

@@ -80,6 +80,24 @@ class TestMenubar(unittest.TestCase):
             else:
                 self.assertEqual(args, 0, f"{fn.name} takes arguments but isn't a selector name")
 
+    def test_mac_always_opens_a_real_window_not_the_watcher(self):
+        with mock.patch.object(core, "OS", "mac"), mock.patch.object(menubar, "_bundle", return_value="/A/OpenSweep.app"):
+            cmd = menubar.open_command("junk!run")
+        self.assertEqual(cmd[:2], ["open", "-n"])
+        self.assertEqual(cmd[-4:], ["/A/OpenSweep.app", "--args", "--page", "junk!run"])
+
+    def test_open_uses_the_existing_window_or_starts_one(self):
+        with mock.patch.object(menubar, "show_running", return_value=True), mock.patch.object(menubar.subprocess, "Popen") as po:
+            menubar.open_app("memory")
+            po.assert_not_called()   # never a second copy
+        with mock.patch.object(menubar, "show_running", return_value=False), mock.patch.object(menubar.subprocess, "Popen") as po:
+            menubar.open_app("memory")
+            po.assert_called_once()
+
+    def test_stale_app_file_does_not_block_opening(self):
+        (monitor.config_dir() / "app.json").write_text(json.dumps({"pid": os.getpid(), "port": 1, "token": "t"}))
+        self.assertFalse(menubar.show_running())   # process exists but nothing answers
+
     def test_falls_back_without_gui_libraries(self):
         ran = []
         with mock.patch.object(menubar, "available", return_value=False):

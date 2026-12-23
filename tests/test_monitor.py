@@ -167,6 +167,42 @@ class TestSingleInstance(MonitorBase):
             chk.assert_not_called()
         self.assertFalse(monitor.is_running())
 
+    def test_memory_is_checked_before_slow_disk_scans(self):
+        order, stop = [], mock.Mock()
+        stop.is_set.side_effect = [False, True]
+        with mock.patch.object(monitor, "memory_guard", side_effect=lambda **k: order.append("memory")), \
+                mock.patch.object(monitor, "check_once", side_effect=lambda **k: order.append("disk")), \
+                mock.patch.object(monitor, "check_updates"):
+            monitor.run_forever(stop)
+        self.assertEqual(order, ["memory", "disk"])
+
+    def test_background_scan_skips_opt_in_folders_and_stops_on_time(self):
+        cat = lambda i, d: core.Category(id=i, name=i, desc="", default=d)
+        seen = []
+        def scan(cancel=None, only=None):
+            seen.append(only)
+            if only == "slow":
+                raise core.Cancelled()
+            return [{"id": only}]
+        with mock.patch.object(core, "junk_categories", return_value=[cat("a", True), cat("xcode", False), cat("slow", True), cat("b", True)]), \
+                mock.patch.object(core, "scan_junk", side_effect=scan):
+            out = core.scan_junk_within(5, lambda c: c.default)
+        self.assertEqual(seen, ["a", "slow"])       # never the opt-in one, nothing after time ran out
+        self.assertEqual(out, [{"id": "a"}])        # what was finished is still used
+
+    def test_slow_trash_gives_up(self):
+        (self.tmp / ".Trash").mkdir()
+        with mock.patch.object(core, "OS", "mac"), mock.patch.object(core, "tree_size", side_effect=core.Cancelled()):
+            self.assertIsNone(monitor.trash_size(limit=1))
+
+    @unittest.skipIf(core.OS != "mac", "launchd")
+    def test_login_item_is_not_low_priority(self):
+        import plistlib
+        monitor.set_login_item(True)
+        pl = plistlib.loads(monitor._login_path().read_bytes())
+        self.assertEqual(pl["ProcessType"], "Interactive")
+        self.assertNotIn("LowPriorityIO", pl)
+
     def test_watcher_exits_after_update(self):
         ids = iter([(1, 1.0), (2, 2.0)])
         with mock.patch.object(monitor, "_exe_id", side_effect=lambda: next(ids)), \

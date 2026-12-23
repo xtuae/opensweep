@@ -70,6 +70,14 @@ class TestServer(unittest.TestCase):
         self.assertEqual(json.loads(data), {"window": False})
         st, _, _ = self.req("POST", "/api/app/minimize", {})
         self.assertEqual(st, 409)  # no native window in tests / browser mode
+        st, _, _ = self.req("POST", "/api/app/show", {})
+        self.assertEqual(st, 409)
+        win = mock.Mock()
+        with mock.patch.object(server, "_window", win):
+            st, _, _ = self.req("POST", "/api/app/show", {})
+        self.assertEqual(st, 200)
+        win.restore.assert_called_once()
+        win.show.assert_called_once()
         with mock.patch.object(server, "_quit") as q:
             st, _, _ = self.req("POST", "/api/app/quit", {})
             self.assertEqual(st, 200)
