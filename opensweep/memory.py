@@ -28,7 +28,8 @@ from . import core
 
 GB = 1024 ** 3
 MB = 1024 ** 2
-SWAP_RESERVE = 6 * GB   # keep at least this much disk free so swap can grow
+SWAP_RESERVE = 6 * GB        # always keep at least this much disk free so swap can grow
+SWAP_RESERVE_MAX = 20 * GB   # ...and never ask for more than this
 
 # Never offered for quitting: the system itself, and OpenSweep.
 PROTECTED_NAMES = {"kernel_task", "launchd", "WindowServer", "loginwindow", "Finder", "Dock", "SystemUIServer",
@@ -127,14 +128,20 @@ def status(light: bool = False) -> dict:
             out["pressure"] = "critical" if commit > 0.95 else "warning" if commit > 0.85 else "normal"
         except Exception:
             pass
+    out["swap_reserve"] = swap_reserve(out)
     out["swap_risk"] = swap_risk(out)
     return out
+
+
+def swap_reserve(st: dict) -> int:
+    """Free disk to keep for swap. A computer already using a lot of swap needs more room."""
+    return int(min(SWAP_RESERVE_MAX, max(SWAP_RESERVE, 1.5 * st.get("swap_used", 0))))
 
 
 def swap_risk(st: dict) -> bool:
     """True when memory is overflowing into swap but the disk has little room left for it."""
     df = st.get("disk_free")
-    return df is not None and df < SWAP_RESERVE and (st.get("swap_used", 0) > GB or st.get("pressure") != "normal")
+    return df is not None and df < swap_reserve(st) and (st.get("swap_used", 0) > GB or st.get("pressure") != "normal")
 
 
 # --------------------------------------------------------------------------- #

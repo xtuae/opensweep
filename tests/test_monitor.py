@@ -75,8 +75,37 @@ class TestLevels(MonitorBase):
         self.run_check(free_gb=30, now=1_000_000)
         self.run_check(free_gb=30, now=1_000_000 + 3600)       # 1 h later: silent
         self.assertEqual(len(self.sent), 1)
-        self.run_check(free_gb=30, now=1_000_000 + 7 * 3600)   # 7 h later: again
+        self.run_check(free_gb=30, now=1_000_000 + 7 * 3600)   # 7 h later: still the same problem
+        self.assertEqual(len(self.sent), 1)
+        self.run_check(free_gb=30, now=1_000_000 + 25 * 3600)  # next day: one reminder
         self.assertEqual(len(self.sent), 2)
+
+    def test_alerts_again_when_it_gets_worse(self):
+        self.run_check(free_gb=30, now=1_000_000)
+        self.run_check(free_gb=20, now=1_000_000 + 60)         # low -> critical
+        self.assertIn("nearly full", self.sent[-1][0])
+        self.run_check(free_gb=9, now=1_000_000 + 120)         # less than half of what was left
+        self.assertEqual(len(self.sent), 3)
+
+    def test_hovering_around_a_limit_alerts_once(self):
+        for i, free in enumerate([24, 26, 24, 49, 51, 48, 24]):
+            self.run_check(free_gb=free, now=1_000_000 + i * 1800)
+        self.assertEqual(len(self.sent), 1)
+
+    def test_recovered_then_low_again_alerts(self):
+        self.run_check(free_gb=30, now=1_000_000)
+        self.run_check(free_gb=200, now=1_000_000 + 3600)
+        self.run_check(free_gb=30, now=1_000_000 + 7200)
+        self.assertEqual(len(self.sent), 2)
+
+    def test_big_drives_are_not_nearly_full_with_plenty_left(self):
+        s = self.settings()
+        lv = lambda free, total: monitor.level({"free": free * GB, "total": total * GB}, s)
+        self.assertEqual(lv(43, 931), "low")        # was "critical": 4.6% of a 1 TB drive
+        self.assertEqual(lv(190, 4000), "ok")
+        self.assertEqual(lv(20, 4000), "critical")
+        self.assertEqual(lv(8.5, 228), "critical")  # small system disk: unchanged
+        self.assertEqual(monitor.level({"free": 0, "total": 0}, s), "ok")
 
     def test_trash_alert(self):
         self.run_check(free_gb=200, trash_gb=8)
@@ -93,7 +122,7 @@ class TestOtherDrives(MonitorBase):
         return {"path": f"/Volumes/{name}", "name": name, "total": total_gb * GB, "free": free_gb * GB, "used": 0}
 
     def test_other_drive_low_notifies_by_name(self):
-        r = self.run_check(free_gb=200, others=[self.drive("Backup", 70)])
+        r = self.run_check(free_gb=200, others=[self.drive("Backup", 40)])
         self.assertEqual(len(self.sent), 1)
         self.assertEqual(self.sent[0][0], "Backup is running low")
         self.assertEqual(r["others"][0]["level"], "low")
@@ -104,7 +133,7 @@ class TestOtherDrives(MonitorBase):
         self.assertIn("nearly full", self.sent[0][0])
 
     def test_each_drive_rate_limited_separately(self):
-        others = [self.drive("A", 70), self.drive("B", 70)]
+        others = [self.drive("A", 40), self.drive("B", 40)]
         self.run_check(free_gb=200, others=others)
         self.run_check(free_gb=200, others=others, now=1_000_000 + 60)
         self.assertEqual(sorted(t for t, _ in self.sent), ["A is running low", "B is running low"])
@@ -177,6 +206,20 @@ class TestAutoClean(MonitorBase):
         self.cleaned.clear()
         self.run_check(free_gb=10, settings=s, freed_by={False: 30}, now=5e9)  # junk was enough
         self.assertEqual(self.cleaned, [False])
+
+    def test_emptying_the_trash_is_always_announced(self):
+        s = self.settings(auto_clean_junk=True, auto_empty_trash=True)
+        for i in range(3):  # irreversible, so never silent, even minutes apart
+            self.run_check(free_gb=10, settings=s, freed_by={False: 0, True: 0.1}, now=1_000_000 + i * 600)
+        self.assertEqual(len(self.sent), 3)
+        self.assertIn("permanently emptied the Trash", self.sent[0][1])
+
+    def test_repeated_cleanups_are_logged_not_announced(self):
+        s = self.settings(auto_clean_junk=True)
+        for i in range(4):
+            self.run_check(free_gb=20, settings=s, freed_by={False: 1}, now=1_000_000 + i * 1800)
+        self.assertEqual(len(self.sent), 1)
+        self.assertEqual(sum(e["kind"] == "freed" for e in monitor.load_state()["events"]), 4)
 
     def test_auto_clean_selection_skips_opt_in_categories(self):
         scan = lambda: [

@@ -45,7 +45,10 @@ LIMITS = {
     "low_disk_percent": (1, 50), "low_disk_gb": (1, 500), "trash_limit_gb": (1, 500),
     "critical_percent": (1, 25), "check_minutes": (5, 1440),
 }
-NOTIFY_EVERY = {"low": 6 * 3600, "critical": 3600, "trash": 24 * 3600}
+NOTIFY_EVERY = {"freed": 6 * 3600, "trash": 24 * 3600}
+REMIND_EVERY = 24 * 3600        # an unchanged disk problem is repeated once a day, not every check
+PERCENT_CAP = 500 * GB          # "% free" limits stop growing beyond this size (5% of 4 TB isn't "nearly full")
+RANK = {"ok": 0, "low": 1, "critical": 2}
 LOGIN_ID = "com.xtremetechnologies.opensweep.monitor"
 _lock = threading.Lock()
 
@@ -131,6 +134,7 @@ def load_state() -> dict:
     st = _read("monitor-state.json")
     st.setdefault("last_notified", {})
     st.setdefault("events", [])
+    st.setdefault("alerts", {})      # disk problems already reported, per drive
     return st
 
 
@@ -257,13 +261,30 @@ def status() -> dict:
             "login_item": login_item_installed(), "background": is_running()}
 
 
+def low_limit(d: dict, s: dict) -> float:
+    """Free bytes below which a drive counts as low."""
+    return max(min(d["total"], PERCENT_CAP) * s["low_disk_percent"] / 100, s["low_disk_gb"] * GB)
+
+
 def level(d: dict, s: dict) -> str:
-    free_pct = 100 * d["free"] / d["total"] if d["total"] else 100
-    if free_pct < s["critical_percent"]:
+    if not d["total"]:
+        return "ok"
+    if d["free"] < min(d["total"], PERCENT_CAP) * s["critical_percent"] / 100:
         return "critical"
-    if free_pct < s["low_disk_percent"] or d["free"] < s["low_disk_gb"] * GB:
-        return "low"
-    return "ok"
+    return "low" if d["free"] < low_limit(d, s) else "ok"
+
+
+def disk_alert_due(alerts: dict, key: str, d: dict, s: dict, now: float) -> bool:
+    """One alert per problem: when a drive becomes low, when it gets worse (a higher level,
+    or half the space that was left), and one reminder a day while it lasts. A drive hovering
+    around a limit doesn't alert again until it has clearly recovered."""
+    lvl, prev = level(d, s), alerts.get(key)
+    if lvl == "ok":
+        if prev and d["free"] >= 1.2 * low_limit(d, s):
+            del alerts[key]
+        return False
+    return (prev is None or RANK[lvl] > RANK[prev["level"]] or d["free"] < prev["free"] / 2
+            or now - prev["time"] >= REMIND_EVERY)
 
 
 # --------------------------------------------------------------------------- #
@@ -454,34 +475,47 @@ def check_once(now: float | None = None, measure_disk=None, measure_trash=None, 
     done = []
 
     def due(kind):
-        return now - st["last_notified"].get(kind, 0) >= NOTIFY_EVERY[kind.split(":")[0]]
+        return now - st["last_notified"].get(kind, 0) >= NOTIFY_EVERY[kind]
 
     def send(kind, title, body):
         notifier(title, body)
         st["last_notified"][kind] = now
-        add_event(kind.split(":")[0], body, st)
+        add_event(kind, body, st)
         done.append(kind)
+
+    def reported(key, drive):
+        st["alerts"][key] = {"level": level(drive, s), "free": drive["free"], "time": now}
 
     d = measure_disk()
     lvl = level(d, s)
 
+    cleaned = announced = False
     if lvl == "critical" and s["auto_clean_junk"]:
-        freed = cleaner(False)
+        cleaned = True
+        freed, emptied = cleaner(False), 0
         d = measure_disk()
         if level(d, s) == "critical" and s["auto_empty_trash"]:
-            freed += cleaner(True)
+            emptied = cleaner(True)
             d = measure_disk()
         lvl = level(d, s)
-        if freed >= 200 * 1024 ** 2:  # only announce a cleanup worth mentioning
-            send("critical", "OpenSweep freed space automatically",
-                 f"Your disk was nearly full. Cleaned {_gb(freed)} of junk; {_gb(d['free'])} is free now.")
-        elif due("critical"):
-            send("critical", "Your disk is nearly full",
-                 f"Only {_gb(d['free'])} left and there was no junk to clean. Open OpenSweep's Large files or Space lens.")
-    elif lvl == "critical" and due("critical"):
-        send("critical", "Your disk is nearly full", f"Only {_gb(d['free'])} left. Open OpenSweep to free some space.")
-    elif lvl == "low" and due("low"):
-        send("low", "Your disk is running low", f"{_gb(d['free'])} free. A Smart Scan in OpenSweep can free some space.")
+        if freed + emptied >= 200 * 1024 ** 2 or emptied:  # only mention a cleanup worth mentioning
+            what = f"Cleaned {_gb(freed + emptied)} of junk" + (" and permanently emptied the Trash" if emptied else "")
+            body = f"Your disk was nearly full. {what}; {_gb(d['free'])} is free now."
+            if emptied or due("freed"):  # emptying the Trash can't be undone, so always say so
+                send("freed", "OpenSweep freed space automatically", body)
+                announced = True
+                if lvl != "ok":
+                    reported("system", d)
+            else:
+                add_event("freed", body, st)
+    if not announced and disk_alert_due(st["alerts"], "system", d, s, now):
+        if lvl == "critical":
+            send("critical", "Your disk is nearly full", f"Only {_gb(d['free'])} left" + (
+                " and there was no more junk to clean. Open OpenSweep's Large files or Space lens." if cleaned
+                else ". Open OpenSweep to free some space."))
+        else:
+            send("low", "Your disk is running low", f"{_gb(d['free'])} free. A Smart Scan in OpenSweep can free some space.")
+        reported("system", d)
 
     others = []
     try:
@@ -489,11 +523,13 @@ def check_once(now: float | None = None, measure_disk=None, measure_trash=None, 
     except Exception:
         pass
     for o in others:  # other drives: alerts only, never cleaned automatically
-        ol, key = level(o, s), o["path"]
-        if ol == "critical" and due(f"critical:{key}"):
-            send(f"critical:{key}", f"{o['name']} is nearly full", f"Only {_gb(o['free'])} left on {o['name']}.")
-        elif ol == "low" and due(f"low:{key}"):
-            send(f"low:{key}", f"{o['name']} is running low", f"{_gb(o['free'])} free on {o['name']}.")
+        if not disk_alert_due(st["alerts"], o["path"], o, s, now):
+            continue
+        if level(o, s) == "critical":
+            send("critical", f"{o['name']} is nearly full", f"Only {_gb(o['free'])} left on {o['name']}.")
+        else:
+            send("low", f"{o['name']} is running low", f"{_gb(o['free'])} free on {o['name']}.")
+        reported(o["path"], o)
 
     t = measure_trash()
     if t is not None and t > s["trash_limit_gb"] * GB and due("trash"):
@@ -602,7 +638,7 @@ def check_updates(now: float | None = None, settings: dict | None = None, latest
     return v
 
 
-MEMORY_EVERY = {"mem_critical": 30 * 60, "mem_warning": 3 * 3600, "swap": 12 * 3600}  # remind, don't nag
+MEMORY_EVERY = {"mem_critical": 30 * 60, "mem_warning": 12 * 3600, "swap": 24 * 3600}  # remind, don't nag
 
 
 def memory_guard(now: float | None = None, settings: dict | None = None, read=None, top=None, notifier=None) -> str | None:
@@ -614,12 +650,14 @@ def memory_guard(now: float | None = None, settings: dict | None = None, read=No
     if not s.get("memory_guard", True):
         return None
     m = read() if read else memory.status(light=True)
-    kind = ("mem_critical" if m["pressure"] == "critical" else "mem_warning" if m["pressure"] == "warning"
-            else "swap" if m.get("swap_risk") else None)
-    if not kind:
+    # Low memory and "no room for swap" are separate problems: one must not hide the other.
+    kinds = [k for k, on in (("mem_critical", m["pressure"] == "critical"), ("swap", m.get("swap_risk")),
+                             ("mem_warning", m["pressure"] == "warning")) if on]
+    if not kinds:
         return None
     st = load_state()
-    if now - st["last_notified"].get(kind, 0) < MEMORY_EVERY[kind]:
+    kind = next((k for k in kinds if now - st["last_notified"].get(k, 0) >= MEMORY_EVERY[k]), None)
+    if not kind:
         return None
     hog = ""
     if kind != "swap":
@@ -637,7 +675,7 @@ def memory_guard(now: float | None = None, settings: dict | None = None, read=No
         df = m.get("disk_free") or 0
         title = "Not enough free disk for memory"
         body = (f"Only {_gb(df)} free, and {_gb(m.get('swap_used', 0))} of memory is already on the disk. "
-                f"Free at least {_gb(memory.SWAP_RESERVE)} so your computer doesn't freeze.")
+                f"Aim for at least {_gb(memory.swap_reserve(m))} free so your computer doesn't freeze.")
         page = "space"
     (notifier or notify)(title, body, page)
     st["last_notified"][kind] = now

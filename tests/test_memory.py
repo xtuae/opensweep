@@ -102,6 +102,9 @@ class TestApps(Base):
         self.assertTrue(memory.swap_risk({"disk_free": 3 * GB, "swap_used": 2 * GB, "pressure": "normal"}))
         self.assertFalse(memory.swap_risk({"disk_free": 50 * GB, "swap_used": 2 * GB, "pressure": "critical"}))
         self.assertFalse(memory.swap_risk({"disk_free": 3 * GB, "swap_used": 0, "pressure": "normal"}))
+        # heavy swap needs more room than the 6 GB minimum (a real case that was missed)
+        self.assertTrue(memory.swap_risk({"disk_free": 8.5 * GB, "swap_used": 9 * GB, "pressure": "warning"}))
+        self.assertEqual(memory.swap_reserve({"swap_used": 100 * GB}), 20 * GB)
 
 
 class TestClearCache(Base):
@@ -157,6 +160,10 @@ class TestGuard(Base):
         self.assertEqual(r, "swap")
         self.assertEqual(sent[0][0], "Not enough free disk for memory")
         self.assertEqual(sent[0][2], "space")
+
+    def test_low_memory_does_not_hide_the_swap_alert(self):
+        kinds = [self.guard("warning", swap_risk=True, now=1_000_000 + i * 60)[0] for i in range(3)]
+        self.assertEqual(kinds, ["swap", "mem_warning", None])
 
     def test_turned_off(self):
         self.assertEqual(self.guard("critical", memory_guard=False), (None, []))

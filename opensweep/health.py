@@ -107,7 +107,8 @@ def check(progress=None, cancel=None, junk=None, drives=None, trash=None, instal
     if m.get("swap_risk"):
         recs.append(_rec("swap", "bad", "Not enough free disk for memory",
                          f"{core_fmt(m.get('swap_used', 0))} of memory is already on a disk with only {core_fmt(m.get('disk_free') or 0)} free. "
-                         "When memory runs out your computer needs disk space for it, or it freezes and restarts. Free at least 6 GB.",
+                         "When memory runs out your computer needs disk space for it, or it freezes and restarts. "
+                         f"Aim for at least {core_fmt(memory.swap_reserve(m))} free.",
                          "space", "Open Space Lens"))
     if r.get("jetsam") or r.get("restarts", 0) >= 3:
         n = r.get("restarts", 0)
